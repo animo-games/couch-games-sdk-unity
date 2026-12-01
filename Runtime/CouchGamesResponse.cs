@@ -187,6 +187,9 @@ namespace Animo.CouchGames
         public bool alreadyUnlocked = false;
         public int flushed = 0;
         public bool fullscreen = false;
+        public bool hasEntry = false;
+        public bool hasBoard = false;
+        public bool hasPlayer = false;
     }
 
     /// <summary>The platform's settings for the game (<see cref="CouchGamesSdk.Settings"/>).</summary>

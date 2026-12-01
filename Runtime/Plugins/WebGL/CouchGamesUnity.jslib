@@ -70,7 +70,14 @@ mergeInto(LibraryManager.library, {
                 alreadyUnlocked: isPlatformResponse && result.alreadyUnlocked === true,
                 flushed: flushed,
                 // requestFullscreen and exitFullscreen: the state after the call.
-                fullscreen: isPlatformResponse && result.fullscreen === true
+                fullscreen: isPlatformResponse && result.fullscreen === true,
+                // submitScore and getLeaderboard: JsonUtility reads a null
+                // object as an empty one, so C# learns from these which were
+                // there. Their fields travel in rawJson; scores are whole
+                // numbers up to 2^53 - 1, which JSON carries exactly.
+                hasEntry: isPlatformResponse && !!result.entry && typeof result.entry === 'object',
+                hasBoard: isPlatformResponse && !!result.board && typeof result.board === 'object',
+                hasPlayer: isPlatformResponse && !!result.player && typeof result.player === 'object'
             }));
         }
 
@@ -95,6 +102,16 @@ mergeInto(LibraryManager.library, {
         } catch (error) {
             send(false, null, error && error.message ? error.message : String(error));
         }
+    },
+
+    // Whether window.CouchGames has this call; a dotted name reaches a
+    // namespace's, as in CGU_Invoke. Older platform builds lack newer calls.
+    CGU_HasCall: function (methodPtr) {
+        var owner = typeof window !== 'undefined' ? window.CouchGames : null;
+        var parts = UTF8ToString(methodPtr).split('.');
+        for (var i = 0; owner && i < parts.length - 1; i++)
+            owner = owner[parts[i]];
+        return owner && typeof owner[parts[parts.length - 1]] === 'function' ? 1 : 0;
     },
 
     CGU_InitializeLobby: function (

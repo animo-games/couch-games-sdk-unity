@@ -116,6 +116,22 @@ namespace Animo.CouchGames
         }
 
         /// <summary>
+        /// The boards the mock answers <see cref="CouchGamesSdk.SubmitScoreAsync"/>
+        /// and <see cref="CouchGamesSdk.GetLeaderboardAsync"/> from, as you'd
+        /// declare them on the Leaderboards tab. Starts empty, so add your
+        /// boards' keys. In memory only: configure it each run.
+        /// </summary>
+        public static IList<CouchGamesMockLeaderboard> Leaderboards { get; } = new List<CouchGamesMockLeaderboard>();
+
+        /// <summary>
+        /// False rehearses an anonymous player: their scores are kept but not
+        /// ranked, <see cref="CouchGamesSdk.RequestSignInAsync"/> succeeds, and
+        /// signed in it answers "Already signed in". The mock doesn't sign
+        /// anyone in. In memory only.
+        /// </summary>
+        public static bool SignedIn { get; set; } = true;
+
+        /// <summary>
         /// Every <see cref="CouchGamesSdk.Track"/> call this run, oldest first:
         /// what the platform would have queued. The mock sends nothing anywhere.
         /// </summary>
@@ -237,6 +253,51 @@ namespace Animo.CouchGames
 
         internal string IndexJson => ExperienceIndex?.ToString(CultureInfo.InvariantCulture) ?? "null";
         internal string NumberJson => Number?.ToString(CultureInfo.InvariantCulture) ?? "null";
+    }
+
+    /// <summary>
+    /// An entry in <see cref="CouchGamesMock.Leaderboards"/>. The settings take
+    /// the platform's values; <see cref="Repeat"/> is which score a player keeps.
+    /// The mock keeps one set of standings per board: it never starts a new
+    /// day, week, month or experience, and its previous standings are empty.
+    /// </summary>
+    public sealed class CouchGamesMockLeaderboard
+    {
+        public string Key { get; set; }
+        public string Name { get; set; }
+
+        /// <summary>"points", "time" or "count".</summary>
+        public string Number { get; set; } = "points";
+
+        /// <summary>"higher" or "lower".</summary>
+        public string Wins { get; set; } = "higher";
+
+        /// <summary>"best", "latest" or "total".</summary>
+        public string Repeat { get; set; } = "best";
+
+        /// <summary>"all-time", "daily", "weekly", "monthly" or "per-experience".</summary>
+        public string Standings { get; set; } = "all-time";
+
+        /// <summary>The lowest and highest believable scores; null for no bound.</summary>
+        public long? Lowest { get; set; }
+
+        public long? Highest { get; set; }
+
+        /// <summary>
+        /// Other players' kept scores, in the order they set them: a tie ranks
+        /// the earlier one first, and the local player's after them all.
+        /// </summary>
+        public IList<CouchGamesMockScore> Scores { get; } = new List<CouchGamesMockScore>();
+
+        /// <summary>The local player's kept score, or null for none. Submits change it.</summary>
+        public long? PlayerScore { get; set; }
+    }
+
+    /// <summary>Another player's row on a <see cref="CouchGamesMockLeaderboard"/>.</summary>
+    public sealed class CouchGamesMockScore
+    {
+        public string Name { get; set; }
+        public long Score { get; set; }
     }
 
     /// <summary>One <see cref="CouchGamesSdk.Track"/> call the mock recorded.</summary>

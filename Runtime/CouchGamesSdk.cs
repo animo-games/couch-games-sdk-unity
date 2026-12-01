@@ -287,6 +287,96 @@ namespace Animo.CouchGames
             return runtime.InvokeAsync(method, "[]");
         }
 
+        /// <summary>
+        /// The largest score a board takes: 2^53 - 1, the largest whole number
+        /// a JavaScript number holds exactly.
+        /// </summary>
+        public const long MaxLeaderboardScore = 9007199254740991;
+
+        /// <summary>
+        /// Keeps <paramref name="score"/>, a whole number from 0 to
+        /// <see cref="MaxLeaderboardScore"/>, on one of your boards, by the key
+        /// set on the game's Leaderboards tab. Needs a live session. Never
+        /// throws: a refusal arrives as <c>Success == false</c> with the
+        /// platform's <see cref="CouchGamesScoreResult.Message"/>.
+        /// <see cref="CouchGamesScoreResult.Entry"/> is null whenever nothing
+        /// was stored; a test score answers <c>Success == true</c>, "Preview
+        /// scores aren't saved", with the entry it would have.
+        /// </summary>
+        public static Task<CouchGamesScoreResult> SubmitScoreAsync(string board, long score)
+        {
+            var runtime = CouchGamesRuntime.Instance;
+            if (runtime.IsMock)
+                return Task.FromResult(runtime.SubmitScoreMock(board, score));
+            if (!runtime.HasCall("submitScore"))
+                return Task.FromResult(CouchGamesScoreResult.Failed("Not available"));
+            return SubmitScoreBridgeAsync(runtime, board, score);
+        }
+
+        private static async Task<CouchGamesScoreResult> SubmitScoreBridgeAsync(
+            CouchGamesRuntime runtime,
+            string board,
+            long score)
+        {
+            var bridge = await runtime.InvokeBridgeAsync(
+                "submitScore",
+                JsonArray(JsonString(board), score.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            return CouchGamesScoreResult.FromBridge(bridge);
+        }
+
+        /// <summary>
+        /// Reads a board: its <paramref name="top"/> (0 to 50) and the
+        /// <paramref name="around"/> players each side of this one (0 to 25);
+        /// the platform clamps both. Needs no live session. Never throws: a
+        /// failure answers only <see cref="CouchGamesLeaderboardResult.Success"/>
+        /// false and its <see cref="CouchGamesLeaderboardResult.Message"/>.
+        /// A player has 120 reads a minute, so read at the end of a run, not
+        /// every frame.
+        /// </summary>
+        public static Task<CouchGamesLeaderboardResult> GetLeaderboardAsync(
+            string board,
+            int top = 10,
+            int around = 0,
+            CouchGamesStandings standings = CouchGamesStandings.Current)
+        {
+            var runtime = CouchGamesRuntime.Instance;
+            if (runtime.IsMock)
+                return Task.FromResult(runtime.GetLeaderboardMock(board, top, around, standings));
+            if (!runtime.HasCall("getLeaderboard"))
+                return Task.FromResult(CouchGamesLeaderboardResult.Failed("Not available"));
+            return GetLeaderboardBridgeAsync(runtime, board, top, around, standings);
+        }
+
+        private static async Task<CouchGamesLeaderboardResult> GetLeaderboardBridgeAsync(
+            CouchGamesRuntime runtime,
+            string board,
+            int top,
+            int around,
+            CouchGamesStandings standings)
+        {
+            var optionsJson =
+                "{\"top\":" + top.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                ",\"around\":" + around.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                ",\"standings\":" + (standings == CouchGamesStandings.Previous ? "\"previous\"" : "\"current\"") + "}";
+            var bridge = await runtime.InvokeBridgeAsync("getLeaderboard", JsonArray(JsonString(board), optionsJson));
+            return CouchGamesLeaderboardResult.FromBridge(bridge);
+        }
+
+        /// <summary>
+        /// Opens the site's sign-up dialog over the game, with sign-in a tap
+        /// away. Succeeds once the dialog is open; fails with "Already signed
+        /// in" or "Sign-in is not available here" in
+        /// <see cref="CouchGamesResponse.Error"/>. Signing in ends the game and
+        /// reloads the page, so call it when a run is over.
+        /// </summary>
+        public static Task<CouchGamesResponse> RequestSignInAsync()
+        {
+            var runtime = CouchGamesRuntime.Instance;
+            if (!runtime.IsMock && !runtime.HasCall("requestSignIn"))
+                return Task.FromResult(new CouchGamesResponse(false, "Not available", "null", "null"));
+            return runtime.InvokeAsync("requestSignIn", "[]");
+        }
+
         public static Task<CouchGamesResponse> GetExperienceDateAsync()
         {
             return CouchGamesRuntime.Instance.InvokeAsync("getExperienceDate", "[]");
