@@ -296,7 +296,8 @@ namespace Animo.CouchGames
         /// <summary>
         /// Keeps <paramref name="score"/>, a whole number from 0 to
         /// <see cref="MaxLeaderboardScore"/>, on one of your boards, by the key
-        /// set on the game's Leaderboards tab. Needs a live session. Never
+        /// set on the game's Leaderboards tab, for the line of the group that
+        /// played: alone, or the room's running game. Needs a live session. Never
         /// throws: a refusal arrives as <c>Success == false</c> with the
         /// platform's <see cref="CouchGamesScoreResult.Message"/>.
         /// <see cref="CouchGamesScoreResult.Entry"/> is null whenever nothing
@@ -325,8 +326,8 @@ namespace Animo.CouchGames
         }
 
         /// <summary>
-        /// Reads a board: its <paramref name="top"/> (0 to 50) and the
-        /// <paramref name="around"/> players each side of this one (0 to 25);
+        /// Reads a board's lines: its <paramref name="top"/> (0 to 50) and the
+        /// <paramref name="around"/> each side of this player's best (0 to 25);
         /// the platform clamps both. Needs no live session. Never throws: a
         /// failure answers only <see cref="CouchGamesLeaderboardResult.Success"/>
         /// false and its <see cref="CouchGamesLeaderboardResult.Message"/>.

@@ -257,9 +257,13 @@ namespace Animo.CouchGames
 
     /// <summary>
     /// An entry in <see cref="CouchGamesMock.Leaderboards"/>. The settings take
-    /// the platform's values; <see cref="Repeat"/> is which score a player keeps.
+    /// the platform's values; <see cref="Repeat"/> is which score a line keeps.
     /// The mock keeps one set of standings per board: it never starts a new
     /// day, week, month or experience, and its previous standings are empty.
+    ///
+    /// A submit goes to the line of the group playing: the local player and
+    /// every other player in the mock lobby (<see cref="CouchGamesLobby.AddMockGuest"/>),
+    /// matched by username. Those others always have accounts.
     /// </summary>
     public sealed class CouchGamesMockLeaderboard
     {
@@ -272,7 +276,11 @@ namespace Animo.CouchGames
         /// <summary>"higher" or "lower".</summary>
         public string Wins { get; set; } = "higher";
 
-        /// <summary>"best", "latest" or "total".</summary>
+        /// <summary>
+        /// "best", "latest", "total" or "first". A "first" board counts a game
+        /// only when nobody in it has played on the board before: has a line
+        /// here or played a game the board didn't count.
+        /// </summary>
         public string Repeat { get; set; } = "best";
 
         /// <summary>"all-time", "daily", "weekly", "monthly" or "per-experience".</summary>
@@ -284,20 +292,54 @@ namespace Animo.CouchGames
         public long? Highest { get; set; }
 
         /// <summary>
-        /// Other players' kept scores, in the order they set them: a tie ranks
-        /// the earlier one first, and the local player's after them all.
+        /// The board's lines, in the order they set their scores: a tie ranks
+        /// the earlier one first. A submit that changes a line's score moves it
+        /// to the end; one from a new group adds a line there.
         /// </summary>
-        public IList<CouchGamesMockScore> Scores { get; } = new List<CouchGamesMockScore>();
+        public IList<CouchGamesMockLine> Lines { get; } = new List<CouchGamesMockLine>();
 
-        /// <summary>The local player's kept score, or null for none. Submits change it.</summary>
-        public long? PlayerScore { get; set; }
+        // Who played a game a "first" board didn't count, by CouchGamesMockMember.Key.
+        internal HashSet<string> Played { get; } = new HashSet<string>();
     }
 
-    /// <summary>Another player's row on a <see cref="CouchGamesMockLeaderboard"/>.</summary>
-    public sealed class CouchGamesMockScore
+    /// <summary>
+    /// A line on a <see cref="CouchGamesMockLeaderboard"/>: the group that
+    /// played, and its kept score. A line with no account in it is unranked.
+    /// </summary>
+    public sealed class CouchGamesMockLine
     {
-        public string Name { get; set; }
         public long Score { get; set; }
+
+        public IList<CouchGamesMockMember> Members { get; } = new List<CouchGamesMockMember>();
+    }
+
+    /// <summary>One player in a <see cref="CouchGamesMockLine"/>.</summary>
+    public sealed class CouchGamesMockMember
+    {
+        /// <summary>
+        /// True for the local player, whose name is the mock lobby's and who is
+        /// a guest while <see cref="CouchGamesMock.SignedIn"/> is false.
+        /// </summary>
+        public bool IsPlayer { get; set; }
+
+        /// <summary>
+        /// A confirmed username or handle; a mock lobby player's username puts
+        /// them in your group's line. Ignored for a guest and the local player.
+        /// </summary>
+        public string Name { get; set; }
+
+        /// <summary>No account: read back with a null name.</summary>
+        public bool Guest { get; set; }
+
+        /// <summary>The local player, for a line you set up yourself.</summary>
+        public static CouchGamesMockMember Player => new CouchGamesMockMember { IsPlayer = true };
+
+        internal bool IsGuest => IsPlayer ? !CouchGamesMock.SignedIn : Guest;
+
+        // Who this member is across lines: the local player, a named player,
+        // or nobody (a guest who isn't the local player is never the same
+        // player twice).
+        internal string Key => IsPlayer ? "player" : Guest || Name == null ? null : "name:" + Name;
     }
 
     /// <summary>One <see cref="CouchGamesSdk.Track"/> call the mock recorded.</summary>

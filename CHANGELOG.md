@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Breaking: a leaderboard line is now the group that played a game together
+  (decision 0090, amended). `CouchGamesLeaderboardEntry` loses `Name` and gains
+  `Members`, a list of `CouchGamesLeaderboardMember` (`Name`, null for a guest;
+  `Guest`; `IsPlayer`); its `IsPlayer` says this player is in the line.
+  `CouchGamesLeaderboardPlayer` (this player's best line) gains `Members`, and
+  `Total` counts ranked lines. The leaderboard calls came in days ago, no
+  version has shipped them and no game uses them, so this changes them in
+  place.
+- `SubmitScoreAsync` answers `Success` with a null `Entry` and a `Message` for a
+  game a first-game-only board doesn't count, and fails with "The room
+  couldn't be read, so the score wasn't saved; send it again" once the
+  platform has sent a room score it couldn't place three times.
+- The WebGL bridge marks each line member's `hasName` in `getLeaderboard`'s
+  answer, since JsonUtility can't tell a null name from an empty one.
+- The mock keeps lines: `CouchGamesMockLeaderboard.Lines`
+  (`CouchGamesMockLine`, `CouchGamesMockMember`) replace `Scores`,
+  `CouchGamesMockScore` and `PlayerScore`. A submit goes to the line of the
+  local player and the mock lobby's other players, and `Repeat` takes
+  `"first"`.
+
 - Added leaderboards (decision 0090): `SubmitScoreAsync(board, score)`
   answering `CouchGamesScoreResult`, `GetLeaderboardAsync(board, top, around,
   standings)` answering `CouchGamesLeaderboardResult`, and

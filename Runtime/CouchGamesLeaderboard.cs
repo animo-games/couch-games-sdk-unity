@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Animo.CouchGames
@@ -34,23 +35,29 @@ namespace Animo.CouchGames
         /// The platform's explanation. Empty on a plain success, but a success
         /// can carry one too: "Preview scores aren't saved" for a test score,
         /// "Scores from a second player's seat aren't saved" for a second seat
-        /// on a shared screen.
+        /// on a shared screen, and, on a board that keeps a group's first game
+        /// only, "This board keeps a group's first game only, and someone in
+        /// this game has played it before, so the score wasn't kept". A room
+        /// score whose group the platform couldn't establish fails with "The
+        /// room couldn't be read, so the score wasn't saved; send it again"
+        /// after the platform has already sent it three times.
         /// </summary>
         public string Message { get; }
 
         /// <summary>
-        /// The player's standing on the board after the call: their kept score
-        /// and its rank. Null when nothing was stored: every failure, and a
-        /// second player's seat.
+        /// The line of the group that played, after the call: its kept score
+        /// and its rank. Null when nothing was stored: every failure, a game a
+        /// first-game-only board doesn't count, and a second player's seat.
         /// </summary>
         public CouchGamesScoreEntry Entry { get; }
 
-        /// <summary>Whether the call changed the player's kept score.</summary>
+        /// <summary>Whether the call changed the line's kept score.</summary>
         public bool Improved { get; }
 
         /// <summary>
-        /// False for an anonymous player (their <see cref="CouchGamesScoreEntry.Rank"/>
-        /// is the place the score would take) and for a test score.
+        /// False for a line of anonymous players only (its
+        /// <see cref="CouchGamesScoreEntry.Rank"/> is the place the score would
+        /// take) and for a test score.
         /// </summary>
         public bool Ranked { get; }
 
@@ -86,8 +93,8 @@ namespace Animo.CouchGames
             var entry = message.hasEntry && envelope?.entry != null
                 ? new CouchGamesScoreEntry(envelope.entry.score, envelope.entry.rank)
                 : null;
-            // A success without an entry (a second player's seat) stored
-            // nothing either.
+            // A success without an entry (a game a first-game-only board
+            // doesn't count, a second player's seat) stored nothing either.
             return new CouchGamesScoreResult(
                 true,
                 message.message,
@@ -97,12 +104,12 @@ namespace Animo.CouchGames
         }
     }
 
-    /// <summary>A player's kept score on a board and its rank.</summary>
+    /// <summary>A line's kept score on a board and its rank.</summary>
     public sealed class CouchGamesScoreEntry
     {
         public long Score { get; }
 
-        /// <summary>1 is first. For an anonymous player, the place the score would take.</summary>
+        /// <summary>1 is first. For a line of anonymous players only, the place the score would take.</summary>
         public int Rank { get; }
 
         public CouchGamesScoreEntry(long score, int rank)
@@ -124,19 +131,20 @@ namespace Animo.CouchGames
         public CouchGamesLeaderboardBoard Board { get; }
 
         /// <summary>
-        /// The top, then the players around this one, in rank order with no
-        /// entry twice. For an anonymous player, ranked players only. Empty on
-        /// a failure.
+        /// The top lines, then the lines around this player's best, in rank
+        /// order with no line twice. A line is the group that played a game
+        /// together; a line of anonymous players only isn't listed. Empty on a
+        /// failure.
         /// </summary>
         public IReadOnlyList<CouchGamesLeaderboardEntry> Entries { get; }
 
         /// <summary>
-        /// This player's score and rank, or null when they have no score in
-        /// these standings (and on a failure).
+        /// This player's best line, or null when they have none in these
+        /// standings (and on a failure).
         /// </summary>
         public CouchGamesLeaderboardPlayer Player { get; }
 
-        /// <summary>How many players are ranked. 0 on a failure.</summary>
+        /// <summary>How many lines are ranked. 0 on a failure.</summary>
         public int Total { get; }
 
         internal CouchGamesLeaderboardResult(
@@ -186,13 +194,35 @@ namespace Animo.CouchGames
                 foreach (var entry in envelope.entries)
                 {
                     if (entry != null)
-                        entries.Add(new CouchGamesLeaderboardEntry(entry.rank, entry.name, entry.score, entry.isPlayer));
+                    {
+                        entries.Add(new CouchGamesLeaderboardEntry(
+                            entry.rank, entry.score, entry.isPlayer, MembersOf(entry.members)));
+                    }
                 }
             }
             var player = message.hasPlayer && envelope.player != null
-                ? new CouchGamesLeaderboardPlayer(envelope.player.score, envelope.player.rank, envelope.player.ranked)
+                ? new CouchGamesLeaderboardPlayer(
+                    envelope.player.score,
+                    envelope.player.rank,
+                    envelope.player.ranked,
+                    MembersOf(envelope.player.members))
                 : null;
             return new CouchGamesLeaderboardResult(true, message.message, board, entries, player, envelope.total);
+        }
+
+        // JsonUtility reads a null string as an empty one, so the bridge marks
+        // each member whose name was a string with `hasName`.
+        private static CouchGamesLeaderboardMember[] MembersOf(LeaderboardMemberEnvelope[] members)
+        {
+            if (members == null)
+                return Array.Empty<CouchGamesLeaderboardMember>();
+            return members
+                .Where(member => member != null)
+                .Select(member => new CouchGamesLeaderboardMember(
+                    member.hasName ? member.name : null,
+                    member.guest,
+                    member.isPlayer))
+                .ToArray();
         }
     }
 
@@ -227,49 +257,92 @@ namespace Animo.CouchGames
         }
     }
 
-    /// <summary>One row of <see cref="CouchGamesLeaderboardResult.Entries"/>.</summary>
+    /// <summary>
+    /// One line of <see cref="CouchGamesLeaderboardResult.Entries"/>: the
+    /// group that played a game together, with its score and place.
+    /// </summary>
     public sealed class CouchGamesLeaderboardEntry
     {
         public int Rank { get; }
 
-        /// <summary>What the Canvas board shows: a confirmed username or a generated handle.</summary>
-        public string Name { get; }
-
         public long Score { get; }
 
-        /// <summary>True on this player's own row.</summary>
+        /// <summary>True when this player is in the line.</summary>
         public bool IsPlayer { get; }
 
-        public CouchGamesLeaderboardEntry(int rank, string name, long score, bool isPlayer)
+        /// <summary>
+        /// Who played: this player first, then the others with a name by name,
+        /// then guests.
+        /// </summary>
+        public IReadOnlyList<CouchGamesLeaderboardMember> Members { get; }
+
+        public CouchGamesLeaderboardEntry(
+            int rank,
+            long score,
+            bool isPlayer,
+            IReadOnlyList<CouchGamesLeaderboardMember> members)
         {
             Rank = rank;
-            Name = name ?? string.Empty;
             Score = score;
             IsPlayer = isPlayer;
+            Members = members ?? Array.Empty<CouchGamesLeaderboardMember>();
         }
     }
 
-    /// <summary>This player's place in <see cref="CouchGamesLeaderboardResult"/>.</summary>
+    /// <summary>This player's best line in <see cref="CouchGamesLeaderboardResult"/>.</summary>
     public sealed class CouchGamesLeaderboardPlayer
     {
         public long Score { get; }
 
-        /// <summary>For an anonymous player, the place the score would take.</summary>
+        /// <summary>For a line of anonymous players only, the place the score would take.</summary>
         public int Rank { get; }
 
-        /// <summary>False for an anonymous player.</summary>
+        /// <summary>False for a line of anonymous players only.</summary>
         public bool Ranked { get; }
 
-        public CouchGamesLeaderboardPlayer(long score, int rank, bool ranked)
+        /// <summary>Who played, ordered as in <see cref="CouchGamesLeaderboardEntry.Members"/>.</summary>
+        public IReadOnlyList<CouchGamesLeaderboardMember> Members { get; }
+
+        public CouchGamesLeaderboardPlayer(
+            long score,
+            int rank,
+            bool ranked,
+            IReadOnlyList<CouchGamesLeaderboardMember> members)
         {
             Score = score;
             Rank = rank;
             Ranked = ranked;
+            Members = members ?? Array.Empty<CouchGamesLeaderboardMember>();
+        }
+    }
+
+    /// <summary>One player in a line.</summary>
+    public sealed class CouchGamesLeaderboardMember
+    {
+        /// <summary>
+        /// A confirmed username, else the player's handle on this board. Null
+        /// for a guest: show "a guest".
+        /// </summary>
+        public string Name { get; }
+
+        /// <summary>True for a player with no account.</summary>
+        public bool Guest { get; }
+
+        /// <summary>True for the player reading.</summary>
+        public bool IsPlayer { get; }
+
+        public CouchGamesLeaderboardMember(string name, bool guest, bool isPlayer)
+        {
+            Name = name;
+            Guest = guest;
+            IsPlayer = isPlayer;
         }
     }
 
     // JsonUtility reads a null object as an empty one, so whether `entry`,
     // `board` and `player` were present travels as the bridge's has* flags.
+    // It reads a null string as an empty one too, so the bridge adds `hasName`
+    // to each line member, true when the member's `name` is a string.
     internal static class LeaderboardJson
     {
         internal static T Parse<T>(string rawJson) where T : class
@@ -326,9 +399,9 @@ namespace Animo.CouchGames
     internal sealed class LeaderboardEntryEnvelope
     {
         public int rank = 0;
-        public string name = "";
         public long score = 0;
         public bool isPlayer = false;
+        public LeaderboardMemberEnvelope[] members = null;
     }
 
     [Serializable]
@@ -337,5 +410,15 @@ namespace Animo.CouchGames
         public long score = 0;
         public int rank = 0;
         public bool ranked = false;
+        public LeaderboardMemberEnvelope[] members = null;
+    }
+
+    [Serializable]
+    internal sealed class LeaderboardMemberEnvelope
+    {
+        public string name = "";
+        public bool hasName = false;
+        public bool guest = false;
+        public bool isPlayer = false;
     }
 }
