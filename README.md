@@ -339,8 +339,9 @@ static string Players(IReadOnlyList<CouchGamesLeaderboardMember> members)
 ```
 
 A board holds one line per group: the players who played a game together.
-You alone, Sam alone and you with Sam are three lines. In a room the group is
-the room's running game's players; a session started alone is a group of one.
+You alone, Sam alone and you with Sam are three lines. The group is whoever is
+in the player's running game when the score arrives: in a room, the room's
+running game's players; otherwise the player alone.
 `Members` lists this player first, then the others with a name by name, then
 guests, whose `Name` is null.
 
@@ -360,8 +361,9 @@ scores are milliseconds. `standings: CouchGamesStandings.Previous` reads the
 day, week or month before. None of the calls throws: read `Message` (or
 `Error`) for the platform's reason. A success can carry a message too, such as
 "Preview scores aren't saved" for a test score, or, with `Entry` null, the
-message a board that keeps a group's first game only gives a game it didn't
-count. A room score whose group the platform couldn't establish fails with
+message a board that keeps a group's first game only gives a new group with
+someone who has played it before; the same group playing again gets its line
+back unchanged, with `Improved` false. A room score whose group the platform couldn't establish fails with
 "The room couldn't be read, so the score wasn't saved; send it again" after
 the platform has already sent it three times. Signing in ends the game and
 reloads the page. What every answer means is in the
@@ -388,8 +390,7 @@ A mock submit goes to the line of you and every other player in the mock lobby
 `Repeat` takes `"best"`, `"latest"`, `"total"` and `"first"`. The mock keeps
 one set of standings per board, so its previous standings are empty. It
 doesn't model test scores, second seats, a room it can't read (`room-unread`),
-a session started alone staying alone once a room opens, generated handles,
-or the read limit. On a platform build without these calls, each answers
+names it can't read, generated handles, or the read limit. On a platform build without these calls, each answers
 `Success == false`, "Not available".
 
 ### WebRTC signaling

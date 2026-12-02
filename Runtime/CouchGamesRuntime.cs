@@ -580,10 +580,11 @@ namespace Animo.CouchGames
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToList();
             var line = board.Lines.FirstOrDefault(item => item != null && IsMockGroupLine(item, others));
-            if (board.Repeat == "first")
+            if (board.Repeat == "first" && line == null)
             {
-                // A game counts only if nobody in it has played on the board;
-                // one that doesn't still uses up everyone's first game.
+                // The same group playing again gets its line back unchanged.
+                // A new group counts only if nobody in it has played on the
+                // board; one that doesn't still uses up everyone's first game.
                 var group = new[] { CouchGamesMockMember.Player.Key }
                     .Concat(others.Select(name => new CouchGamesMockMember { Name = name }.Key))
                     .ToList();
@@ -605,8 +606,10 @@ namespace Animo.CouchGames
             switch (board.Repeat)
             {
                 case "latest":
-                case "first":
                     kept = score;
+                    break;
+                case "first":
+                    kept = held ?? score;
                     break;
                 case "total":
                     // Clamped at the largest score, as the platform's sum is.

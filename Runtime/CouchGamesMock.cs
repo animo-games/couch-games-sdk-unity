@@ -277,9 +277,10 @@ namespace Animo.CouchGames
         public string Wins { get; set; } = "higher";
 
         /// <summary>
-        /// "best", "latest", "total" or "first". A "first" board counts a game
-        /// only when nobody in it has played on the board before: has a line
-        /// here or played a game the board didn't count.
+        /// "best", "latest", "total" or "first". A "first" board answers a
+        /// group that has a line with that line unchanged, and counts a new
+        /// group's game only when nobody in it has played on the board before:
+        /// has a line here or played a game the board didn't count.
         /// </summary>
         public string Repeat { get; set; } = "best";
 
