@@ -220,7 +220,8 @@ Mock data persists under `Application.persistentDataPath`. The **Saves**
 section shows the stored revision and the `CouchGamesMock` switches above
 (unavailable load, joining as a guest, refusing the next save, clearing all
 mock data). The **Fullscreen and Mute** section flips the mock's fullscreen,
-rehearses a phone, and mutes. The **Experience Files** section shows the mock
+rehearses a phone, and mutes. The **Leaderboards** section signs the mock
+player out and shows your score on each mock board. The **Experience Files** section shows the mock
 folder and its files. From code, `CouchGamesSdk.Lobby.AddMockGuest(name)`,
 `RemoveMockPlayer(userId)` and `SimulateMockEvent(name, dataJson, senderUserId)`
 do what the window's buttons do.
@@ -231,8 +232,8 @@ Everything in the [guide](https://developer.couchgames.com/docs): saves
 (including `FlushSavesAsync()`), gameplay and `CompleteCampaignAsync()`,
 experience data and date, experience files, shared game assets, game metadata
 (including `DeleteGameMetadataAsync()` and `ClearGameMetadataAsync()`),
-achievements, session stats, telemetry, play modes, fullscreen and mute, the
-lobby, WebRTC signaling, and `ListExperiencesAsync()` /
+achievements, session stats, telemetry, play modes, fullscreen and mute,
+leaderboards, the lobby, WebRTC signaling, and `ListExperiencesAsync()` /
 `OpenExperienceAsync(experienceId)`.
 
 ```csharp
@@ -305,6 +306,53 @@ fullscreen, `CouchGamesMock.FullscreenToggleable = false` a phone, and
 `CouchGamesMock.MuteAudio` the platform's mute; each change raises its event.
 On a platform build without these calls, both requests answer
 `Success == false`, "Not available", and every read is false.
+
+### Leaderboards
+
+Declare your boards on your game's **Leaderboards** tab in the developer
+portal, then submit and read them by key:
+
+```csharp
+var sent = await CouchGamesSdk.SubmitScoreAsync("best-time", 8423);
+if (sent.Success && sent.Improved)
+    ShowNewBest(sent.Entry.Rank);
+
+var read = await CouchGamesSdk.GetLeaderboardAsync("best-time", top: 10, around: 2);
+if (read.Success)
+    RenderBoard(read.Board, read.Entries, read.Player); // Player is null with no score
+
+if (sent.Success && !sent.Ranked)
+    await CouchGamesSdk.RequestSignInAsync();   // an anonymous player; when a run is over
+```
+
+| Call | Answers |
+| --- | --- |
+| `SubmitScoreAsync(board, score)` | `CouchGamesScoreResult`: `Success`, `Message`, `Entry` (`Score`, `Rank`, or null when nothing was stored), `Improved`, `Ranked` |
+| `GetLeaderboardAsync(board, top = 10, around = 0, standings = Current)` | `CouchGamesLeaderboardResult`: `Success`, `Message`, `Board` (`Key`, `Name`, `Number`, `Wins`, `Standings`), `Entries` (`Rank`, `Name`, `Score`, `IsPlayer`), `Player` (`Score`, `Rank`, `Ranked`, or null), `Total` |
+| `RequestSignInAsync()` | `CouchGamesResponse`: `Success` once the sign-up dialog is open, else `Error` |
+
+A score is a `long`, a whole number from 0 to
+`CouchGamesSdk.MaxLeaderboardScore` (9007199254740991); a `time` board's
+scores are milliseconds. `standings: CouchGamesStandings.Previous` reads the
+day, week or month before. None of the calls throws: read `Message` (or
+`Error`) for the platform's reason. A success can carry a message too, such as
+"Preview scores aren't saved" for a test score. Signing in ends the game and
+reloads the page. What every answer means is in the
+[guide](https://developer.couchgames.com/docs).
+
+In the mock, add your boards to `CouchGamesMock.Leaderboards`; the mock keeps
+them in memory and ranks your submits among the scores you give it:
+
+```csharp
+var board = new CouchGamesMockLeaderboard { Key = "best-time", Name = "Best time", Number = "time", Wins = "lower" };
+board.Scores.Add(new CouchGamesMockScore { Name = "sam", Score = 7012 });
+CouchGamesMock.Leaderboards.Add(board);
+CouchGamesMock.SignedIn = false;   // an anonymous player: kept, not ranked
+```
+
+The mock keeps one set of standings per board, so its previous standings are
+empty, and it has no test scores, seats or read limit. On a platform build
+without these calls, each answers `Success == false`, "Not available".
 
 ### WebRTC signaling
 

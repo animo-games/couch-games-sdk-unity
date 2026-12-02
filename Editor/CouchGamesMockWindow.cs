@@ -79,6 +79,22 @@ namespace Animo.CouchGames.Editor
             CouchGamesMock.MuteAudio = EditorGUILayout.Toggle("Mute audio", CouchGamesMock.MuteAudio);
 
             EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Leaderboards", EditorStyles.boldLabel);
+            CouchGamesMock.SignedIn = EditorGUILayout.Toggle(
+                new GUIContent("Signed in", "Off rehearses an anonymous player, whose scores aren't ranked."),
+                CouchGamesMock.SignedIn);
+            if (CouchGamesMock.Leaderboards.Count == 0)
+                EditorGUILayout.LabelField("Boards", "(none: add them to CouchGamesMock.Leaderboards)");
+            foreach (var board in CouchGamesMock.Leaderboards)
+            {
+                if (board == null)
+                    continue;
+                EditorGUILayout.LabelField(
+                    board.Key ?? "(no key)",
+                    board.PlayerScore.HasValue ? $"your score {board.PlayerScore.Value}" : "(no score)");
+            }
+
+            EditorGUILayout.Space();
             EditorGUILayout.LabelField("Experience Files", EditorStyles.boldLabel);
             var experienceDirectory = CouchGamesMock.ExperienceFilesDirectory;
             EditorGUILayout.SelectableLabel(experienceDirectory, GUILayout.Height(EditorGUIUtility.singleLineHeight));

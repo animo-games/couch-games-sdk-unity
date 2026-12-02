@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Added leaderboards (decision 0090): `SubmitScoreAsync(board, score)`
+  answering `CouchGamesScoreResult`, `GetLeaderboardAsync(board, top, around,
+  standings)` answering `CouchGamesLeaderboardResult`, and
+  `RequestSignInAsync()`. Scores are `long` up to
+  `CouchGamesSdk.MaxLeaderboardScore`. A platform build without them answers
+  "Not available".
+- The WebGL bridge tells whether a platform call exists (`CGU_HasCall`) and
+  whether a leaderboard answer carried `entry`, `board` and `player`.
+- The mock answers from boards kept in memory: `CouchGamesMock.Leaderboards`
+  (`CouchGamesMockLeaderboard`, `CouchGamesMockScore`) and
+  `CouchGamesMock.SignedIn`, with a Leaderboards section in the Mock Lobby
+  window.
+
 - Added fullscreen calls (decision 0083): `RequestFullscreenAsync()`,
   `ExitFullscreenAsync()`, `IsFullscreen`, `CanToggleFullscreen` and the
   `FullscreenChanged` event, which drive the platform's own fullscreen, and

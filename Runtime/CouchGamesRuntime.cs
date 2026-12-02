@@ -176,6 +176,18 @@ namespace Animo.CouchGames
 #endif
         }
 
+        /// <summary>Whether the platform has this call; older builds lack newer ones. The mock has them all.</summary>
+        internal bool HasCall(string method)
+        {
+            if (IsMock)
+                return true;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return CGU_HasCall(method) != 0;
+#else
+            return false;
+#endif
+        }
+
         internal async Task<CouchGamesResponse> InvokeAsync(string method, string argumentsJson)
         {
             if (IsMock)
@@ -526,6 +538,136 @@ namespace Animo.CouchGames
             });
         }
 
+        // --- Leaderboards ---
+
+        private const int MockLeaderboardKeyMax = 40;
+
+        // The board the platform would find for this key, or null with why
+        // not in the platform's words.
+        private static CouchGamesMockLeaderboard FindMockLeaderboard(string key, out string problem)
+        {
+            problem = null;
+            if (string.IsNullOrEmpty(key) || key.Length > MockLeaderboardKeyMax)
+            {
+                problem = "Invalid board key";
+                return null;
+            }
+            var board = CouchGamesMock.Leaderboards.FirstOrDefault(item => item?.Key == key);
+            if (board == null)
+                problem = $"There's no board with the key {key} in this game.";
+            return board;
+        }
+
+        internal CouchGamesScoreResult SubmitScoreMock(string key, long score)
+        {
+            var board = FindMockLeaderboard(key, out var problem);
+            if (board == null)
+                return CouchGamesScoreResult.Failed(problem);
+            if (score < 0 || score > CouchGamesSdk.MaxLeaderboardScore)
+            {
+                return CouchGamesScoreResult.Failed(
+                    $"The score must be a whole number from 0 to {CouchGamesSdk.MaxLeaderboardScore}.");
+            }
+            if ((board.Lowest.HasValue && score < board.Lowest.Value) ||
+                (board.Highest.HasValue && score > board.Highest.Value))
+                return CouchGamesScoreResult.Failed("The score is outside this board's believable range.");
+
+            var held = board.PlayerScore;
+            long kept;
+            switch (board.Repeat)
+            {
+                case "latest":
+                    kept = score;
+                    break;
+                case "total":
+                    // Clamped at the largest score, as the platform's sum is.
+                    kept = held.HasValue ? Math.Min(held.Value + score, CouchGamesSdk.MaxLeaderboardScore) : score;
+                    break;
+                default:
+                    kept = held.HasValue && !MockBeats(board, score, held.Value) ? held.Value : score;
+                    break;
+            }
+            var improved = !held.HasValue || held.Value != kept;
+            board.PlayerScore = kept;
+            return new CouchGamesScoreResult(
+                true,
+                string.Empty,
+                new CouchGamesScoreEntry(kept, MockPlace(board, kept)),
+                improved,
+                CouchGamesMock.SignedIn);
+        }
+
+        internal CouchGamesLeaderboardResult GetLeaderboardMock(
+            string key,
+            int top,
+            int around,
+            CouchGamesStandings standings)
+        {
+            var board = FindMockLeaderboard(key, out var problem);
+            if (board == null)
+                return CouchGamesLeaderboardResult.Failed(problem);
+            var settings = new CouchGamesLeaderboardBoard(
+                board.Key, board.Name, board.Number, board.Wins, board.Standings);
+            if (standings == CouchGamesStandings.Previous)
+            {
+                if (board.Standings == "all-time" || board.Standings == "per-experience")
+                    return CouchGamesLeaderboardResult.Failed("Only a daily, weekly or monthly board has previous standings.");
+                // The mock never starts new standings, so the previous ones are empty.
+                return new CouchGamesLeaderboardResult(true, string.Empty, settings, null, null, 0);
+            }
+
+            top = Mathf.Clamp(top, 0, 50);
+            around = Mathf.Clamp(around, 0, 25);
+            // Ranked rows in rank order. The sort is stable, so ties keep the
+            // order they were set in, and the local player's comes last.
+            var ranked = CouchGamesMock.SignedIn && board.PlayerScore.HasValue;
+            var rows = board.Scores
+                .Where(item => item != null)
+                .Select(item => new CouchGamesLeaderboardEntry(0, item.Name, item.Score, false))
+                .ToList();
+            if (ranked)
+            {
+                var name = CouchGamesSdk.LocalPlayer?.Username ?? "Player 1";
+                rows.Add(new CouchGamesLeaderboardEntry(0, name, board.PlayerScore.Value, true));
+            }
+            rows = board.Wins == "lower"
+                ? rows.OrderBy(row => row.Score).ToList()
+                : rows.OrderByDescending(row => row.Score).ToList();
+
+            var picked = new SortedSet<int>();
+            for (var i = 0; i < Math.Min(top, rows.Count); i++)
+                picked.Add(i);
+            CouchGamesLeaderboardPlayer player = null;
+            if (board.PlayerScore.HasValue)
+            {
+                // An anonymous player isn't in the rows: the players around
+                // them are those around the place their score would take.
+                var place = ranked
+                    ? rows.FindIndex(row => row.IsPlayer)
+                    : MockPlace(board, board.PlayerScore.Value) - 1;
+                player = new CouchGamesLeaderboardPlayer(board.PlayerScore.Value, place + 1, ranked);
+                var last = Math.Min(rows.Count - 1, ranked ? place + around : place + around - 1);
+                for (var i = Math.Max(0, place - around); i <= last; i++)
+                    picked.Add(i);
+            }
+            var entries = picked
+                .Select(i => new CouchGamesLeaderboardEntry(i + 1, rows[i].Name, rows[i].Score, rows[i].IsPlayer))
+                .ToArray();
+            return new CouchGamesLeaderboardResult(true, string.Empty, settings, entries, player, rows.Count);
+        }
+
+        private static bool MockBeats(CouchGamesMockLeaderboard board, long score, long other)
+        {
+            return board.Wins == "lower" ? score < other : score > other;
+        }
+
+        // The local player's place for `score`: after every other player at
+        // or above it, since ties rank who set the score first.
+        private static int MockPlace(CouchGamesMockLeaderboard board, long score)
+        {
+            return 1 + board.Scores.Count(item => item != null && !MockBeats(board, score, item.Score));
+        }
+
         internal void SendLobbyEvent(string eventName, string dataJson, CouchLobbyTarget target)
         {
             if (IsMock)
@@ -806,6 +948,11 @@ namespace Animo.CouchGames
                     return MockFullscreenCall(true);
                 case "exitFullscreen":
                     return MockFullscreenCall(false);
+                case "requestSignIn":
+                    // The mock has no dialog and signs no one in.
+                    return CouchGamesMock.SignedIn
+                        ? CouchGamesResponse.Failed("Already signed in")
+                        : CouchGamesResponse.Ok("null");
                 case "game.getSharedRoot":
                     // The mock has no launch manifest, so no shared assets.
                     return CouchGamesResponse.Ok("null");
@@ -987,6 +1134,7 @@ namespace Animo.CouchGames
         }
 
         [DllImport("__Internal")] private static extern int CGU_IsAvailable();
+        [DllImport("__Internal")] private static extern int CGU_HasCall(string method);
         [DllImport("__Internal")] private static extern void CGU_Invoke(
             string method, string argsJson, string gameObjectName, string callbackMethod, int requestId);
         [DllImport("__Internal")] private static extern int CGU_InitializeLobby(
