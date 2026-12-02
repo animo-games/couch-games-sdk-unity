@@ -221,7 +221,7 @@ section shows the stored revision and the `CouchGamesMock` switches above
 (unavailable load, joining as a guest, refusing the next save, clearing all
 mock data). The **Fullscreen and Mute** section flips the mock's fullscreen,
 rehearses a phone, and mutes. The **Leaderboards** section signs the mock
-player out and shows your score on each mock board. The **Experience Files** section shows the mock
+player out and shows your lines on each mock board. The **Experience Files** section shows the mock
 folder and its files. From code, `CouchGamesSdk.Lobby.AddMockGuest(name)`,
 `RemoveMockPlayer(userId)` and `SimulateMockEvent(name, dataJson, senderUserId)`
 do what the window's buttons do.
@@ -319,40 +319,79 @@ if (sent.Success && sent.Improved)
 
 var read = await CouchGamesSdk.GetLeaderboardAsync("best-time", top: 10, around: 2);
 if (read.Success)
-    RenderBoard(read.Board, read.Entries, read.Player); // Player is null with no score
+{
+    foreach (var line in read.Entries)
+        Debug.Log($"{line.Rank}. {Players(line.Members)} {line.Score}");   // "2. You and Sam 8423"
+    // read.Player is your best line, or null with no score
+}
 
 if (sent.Success && !sent.Ranked)
     await CouchGamesSdk.RequestSignInAsync();   // an anonymous player; when a run is over
+
+// "You", "You and Sam", "You, Sam and a guest"
+static string Players(IReadOnlyList<CouchGamesLeaderboardMember> members)
+{
+    var names = members.Select(m => m.IsPlayer ? "You" : m.Name ?? "a guest").ToList();
+    return names.Count < 2
+        ? string.Join("", names)
+        : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
+}
 ```
+
+A board holds one line per group: the players who played a game together.
+You alone, Sam alone and you with Sam are three lines. The group is whoever is
+in the player's running game when the score arrives: in a room, the room's
+running game's players; otherwise the player alone.
+`Members` lists this player first, then the others with a name by name, then
+guests, whose `Name` is null.
 
 | Call | Answers |
 | --- | --- |
-| `SubmitScoreAsync(board, score)` | `CouchGamesScoreResult`: `Success`, `Message`, `Entry` (`Score`, `Rank`, or null when nothing was stored), `Improved`, `Ranked` |
-| `GetLeaderboardAsync(board, top = 10, around = 0, standings = Current)` | `CouchGamesLeaderboardResult`: `Success`, `Message`, `Board` (`Key`, `Name`, `Number`, `Wins`, `Standings`), `Entries` (`Rank`, `Name`, `Score`, `IsPlayer`), `Player` (`Score`, `Rank`, `Ranked`, or null), `Total` |
+| `SubmitScoreAsync(board, score)` | `CouchGamesScoreResult`: `Success`, `Message`, `Entry` (the group's line: `Score`, `Rank`, or null when nothing was stored), `Improved`, `Ranked` |
+| `GetLeaderboardAsync(board, top = 10, around = 0, standings = Current)` | `CouchGamesLeaderboardResult`: `Success`, `Message`, `Board` (`Key`, `Name`, `Number`, `Wins`, `Standings`), `Entries` (`Rank`, `Score`, `IsPlayer`, `Members`), `Player` (`Score`, `Rank`, `Ranked`, `Members`, or null), `Total` (ranked lines) |
 | `RequestSignInAsync()` | `CouchGamesResponse`: `Success` once the sign-up dialog is open, else `Error` |
+
+`CouchGamesLeaderboardMember` is `Name` (null for a guest), `Guest` (no
+account) and `IsPlayer` (the player reading). A line's `IsPlayer` is true when
+this player is in it.
 
 A score is a `long`, a whole number from 0 to
 `CouchGamesSdk.MaxLeaderboardScore` (9007199254740991); a `time` board's
 scores are milliseconds. `standings: CouchGamesStandings.Previous` reads the
 day, week or month before. None of the calls throws: read `Message` (or
 `Error`) for the platform's reason. A success can carry a message too, such as
-"Preview scores aren't saved" for a test score. Signing in ends the game and
+"Preview scores aren't saved" for a test score, or, with `Entry` null, the
+message a board that keeps a group's first game only gives a new group with
+someone who has played it before; the same group playing again gets its line
+back unchanged, with `Improved` false. A room score whose group the platform couldn't establish fails with
+"The room couldn't be read, so the score wasn't saved; send it again" after
+the platform has already sent it three times. Signing in ends the game and
 reloads the page. What every answer means is in the
 [guide](https://developer.couchgames.com/docs).
 
 In the mock, add your boards to `CouchGamesMock.Leaderboards`; the mock keeps
-them in memory and ranks your submits among the scores you give it:
+them in memory and ranks your submits among the lines you give it:
 
 ```csharp
 var board = new CouchGamesMockLeaderboard { Key = "best-time", Name = "Best time", Number = "time", Wins = "lower" };
-board.Scores.Add(new CouchGamesMockScore { Name = "sam", Score = 7012 });
+var sams = new CouchGamesMockLine { Score = 7012 };
+sams.Members.Add(new CouchGamesMockMember { Name = "sam" });
+board.Lines.Add(sams);
+var yoursWithAGuest = new CouchGamesMockLine { Score = 9100 };
+yoursWithAGuest.Members.Add(CouchGamesMockMember.Player);
+yoursWithAGuest.Members.Add(new CouchGamesMockMember { Guest = true });
+board.Lines.Add(yoursWithAGuest);
 CouchGamesMock.Leaderboards.Add(board);
-CouchGamesMock.SignedIn = false;   // an anonymous player: kept, not ranked
+CouchGamesMock.SignedIn = false;   // an anonymous player: a line of guests only is kept, not ranked
 ```
 
-The mock keeps one set of standings per board, so its previous standings are
-empty, and it has no test scores, seats or read limit. On a platform build
-without these calls, each answers `Success == false`, "Not available".
+A mock submit goes to the line of you and every other player in the mock lobby
+(`AddMockGuest`), matched by username; those players always have accounts.
+`Repeat` takes `"best"`, `"latest"`, `"total"` and `"first"`. The mock keeps
+one set of standings per board, so its previous standings are empty. It
+doesn't model test scores, second seats, a room it can't read (`room-unread`),
+names it can't read, generated handles, or the read limit. On a platform build without these calls, each answers
+`Success == false`, "Not available".
 
 ### WebRTC signaling
 

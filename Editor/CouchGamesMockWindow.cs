@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -89,9 +90,14 @@ namespace Animo.CouchGames.Editor
             {
                 if (board == null)
                     continue;
+                // Each line the local player is in: alone, and with each group.
+                var yours = board.Lines
+                    .Where(line => line != null && line.Members.Any(member => member != null && member.IsPlayer))
+                    .Select(line => $"{Players(line)}: {line.Score}")
+                    .ToList();
                 EditorGUILayout.LabelField(
                     board.Key ?? "(no key)",
-                    board.PlayerScore.HasValue ? $"your score {board.PlayerScore.Value}" : "(no score)");
+                    yours.Count == 0 ? "(no score)" : string.Join("; ", yours));
             }
 
             EditorGUILayout.Space();
@@ -131,6 +137,19 @@ namespace Animo.CouchGames.Editor
                         _senderUserId);
                 }
             }
+        }
+
+        // "you", "you and Sam", "you, Sam and a guest".
+        private static string Players(CouchGamesMockLine line)
+        {
+            var names = line.Members
+                .Where(member => member != null)
+                .OrderBy(member => member.IsPlayer ? 0 : member.Guest ? 2 : 1)
+                .Select(member => member.IsPlayer ? "you" : member.Guest ? "a guest" : member.Name)
+                .ToList();
+            return names.Count <= 1
+                ? string.Join(string.Empty, names)
+                : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
         }
     }
 }

@@ -572,12 +572,44 @@ namespace Animo.CouchGames
                 (board.Highest.HasValue && score > board.Highest.Value))
                 return CouchGamesScoreResult.Failed("The score is outside this board's believable range.");
 
-            var held = board.PlayerScore;
+            // The group playing: the local player and the mock lobby's other
+            // players, by username.
+            var others = _mockPlayers
+                .Where(item => item != null && item.UserId != CouchGamesSdk.LocalPlayer?.UserId)
+                .Select(item => item.Username ?? string.Empty)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToList();
+            var line = board.Lines.FirstOrDefault(item => item != null && IsMockGroupLine(item, others));
+            if (board.Repeat == "first" && line == null)
+            {
+                // The same group playing again gets its line back unchanged.
+                // A new group counts only if nobody in it has played on the
+                // board; one that doesn't still uses up everyone's first game.
+                var group = new[] { CouchGamesMockMember.Player.Key }
+                    .Concat(others.Select(name => new CouchGamesMockMember { Name = name }.Key))
+                    .ToList();
+                var played = new HashSet<string>(board.Played);
+                foreach (var member in board.Lines.Where(item => item != null).SelectMany(item => item.Members))
+                {
+                    if (member?.Key != null)
+                        played.Add(member.Key);
+                }
+                if (group.Any(played.Contains))
+                {
+                    board.Played.UnionWith(group);
+                    return new CouchGamesScoreResult(true, MockFirstGameOnly, null, false, false);
+                }
+            }
+
+            long? held = line?.Score;
             long kept;
             switch (board.Repeat)
             {
                 case "latest":
                     kept = score;
+                    break;
+                case "first":
+                    kept = held ?? score;
                     break;
                 case "total":
                     // Clamped at the largest score, as the platform's sum is.
@@ -588,13 +620,43 @@ namespace Animo.CouchGames
                     break;
             }
             var improved = !held.HasValue || held.Value != kept;
-            board.PlayerScore = kept;
+            if (line == null)
+            {
+                line = new CouchGamesMockLine();
+                line.Members.Add(CouchGamesMockMember.Player);
+                foreach (var name in others)
+                    line.Members.Add(new CouchGamesMockMember { Name = name });
+            }
+            if (improved)
+            {
+                // Set now, so it ranks after the lines already at this score.
+                board.Lines.Remove(line);
+                line.Score = kept;
+                board.Lines.Add(line);
+            }
             return new CouchGamesScoreResult(
                 true,
                 string.Empty,
-                new CouchGamesScoreEntry(kept, MockPlace(board, kept)),
+                new CouchGamesScoreEntry(kept, MockPlace(board, MockRankedLines(board), line)),
                 improved,
-                CouchGamesMock.SignedIn);
+                MockRanked(line));
+        }
+
+        private const string MockFirstGameOnly =
+            "This board keeps a group's first game only, and someone in this game has played it before, so the score wasn't kept";
+
+        // Whether `line` is the group of the local player and `others`
+        // (usernames, sorted), who always have accounts in the mock.
+        private static bool IsMockGroupLine(CouchGamesMockLine line, List<string> others)
+        {
+            var members = line.Members.Where(member => member != null).ToList();
+            if (members.Count(member => member.IsPlayer) != 1)
+                return false;
+            var rest = members.Where(member => !member.IsPlayer).ToList();
+            return rest.All(member => !member.Guest) &&
+                   rest.Select(member => member.Name ?? string.Empty)
+                       .OrderBy(name => name, StringComparer.Ordinal)
+                       .SequenceEqual(others);
         }
 
         internal CouchGamesLeaderboardResult GetLeaderboardMock(
@@ -618,40 +680,39 @@ namespace Animo.CouchGames
 
             top = Mathf.Clamp(top, 0, 50);
             around = Mathf.Clamp(around, 0, 25);
-            // Ranked rows in rank order. The sort is stable, so ties keep the
-            // order they were set in, and the local player's comes last.
-            var ranked = CouchGamesMock.SignedIn && board.PlayerScore.HasValue;
-            var rows = board.Scores
-                .Where(item => item != null)
-                .Select(item => new CouchGamesLeaderboardEntry(0, item.Name, item.Score, false))
-                .ToList();
-            if (ranked)
-            {
-                var name = CouchGamesSdk.LocalPlayer?.Username ?? "Player 1";
-                rows.Add(new CouchGamesLeaderboardEntry(0, name, board.PlayerScore.Value, true));
-            }
-            rows = board.Wins == "lower"
-                ? rows.OrderBy(row => row.Score).ToList()
-                : rows.OrderByDescending(row => row.Score).ToList();
-
+            var rows = MockRankedLines(board);
             var picked = new SortedSet<int>();
             for (var i = 0; i < Math.Min(top, rows.Count); i++)
                 picked.Add(i);
-            CouchGamesLeaderboardPlayer player = null;
-            if (board.PlayerScore.HasValue)
+
+            // The local player's best line: the best placed of the lines
+            // they're in, a ranked one before an unranked one at the same place.
+            CouchGamesMockLine best = null;
+            var bestPlace = 0;
+            foreach (var line in board.Lines.Where(item => item != null && MockHasPlayer(item)))
             {
-                // An anonymous player isn't in the rows: the players around
-                // them are those around the place their score would take.
-                var place = ranked
-                    ? rows.FindIndex(row => row.IsPlayer)
-                    : MockPlace(board, board.PlayerScore.Value) - 1;
-                player = new CouchGamesLeaderboardPlayer(board.PlayerScore.Value, place + 1, ranked);
-                var last = Math.Min(rows.Count - 1, ranked ? place + around : place + around - 1);
-                for (var i = Math.Max(0, place - around); i <= last; i++)
+                var place = MockPlace(board, rows, line);
+                if (best == null || place < bestPlace || (place == bestPlace && !MockRanked(best) && MockRanked(line)))
+                {
+                    best = line;
+                    bestPlace = place;
+                }
+            }
+            CouchGamesLeaderboardPlayer player = null;
+            if (best != null)
+            {
+                // An unranked line isn't in the rows: the lines around it are
+                // those around the place its score would take.
+                var ranked = MockRanked(best);
+                var index = bestPlace - 1;
+                player = new CouchGamesLeaderboardPlayer(best.Score, bestPlace, ranked, MockMembers(best));
+                var last = Math.Min(rows.Count - 1, ranked ? index + around : index + around - 1);
+                for (var i = Math.Max(0, index - around); i <= last; i++)
                     picked.Add(i);
             }
             var entries = picked
-                .Select(i => new CouchGamesLeaderboardEntry(i + 1, rows[i].Name, rows[i].Score, rows[i].IsPlayer))
+                .Select(i => new CouchGamesLeaderboardEntry(
+                    i + 1, rows[i].Score, MockHasPlayer(rows[i]), MockMembers(rows[i])))
                 .ToArray();
             return new CouchGamesLeaderboardResult(true, string.Empty, settings, entries, player, rows.Count);
         }
@@ -661,11 +722,62 @@ namespace Animo.CouchGames
             return board.Wins == "lower" ? score < other : score > other;
         }
 
-        // The local player's place for `score`: after every other player at
-        // or above it, since ties rank who set the score first.
-        private static int MockPlace(CouchGamesMockLeaderboard board, long score)
+        // A line is ranked once one of its players has an account.
+        private static bool MockRanked(CouchGamesMockLine line)
         {
-            return 1 + board.Scores.Count(item => item != null && !MockBeats(board, score, item.Score));
+            return line.Members.Any(member => member != null && !member.IsGuest);
+        }
+
+        private static bool MockHasPlayer(CouchGamesMockLine line)
+        {
+            return line.Members.Any(member => member != null && member.IsPlayer);
+        }
+
+        // Ranked lines in rank order. The sort is stable, so ties keep the
+        // order the lines set their scores in.
+        private static List<CouchGamesMockLine> MockRankedLines(CouchGamesMockLeaderboard board)
+        {
+            var lines = board.Lines.Where(item => item != null && MockRanked(item));
+            return board.Wins == "lower"
+                ? lines.OrderBy(item => item.Score).ToList()
+                : lines.OrderByDescending(item => item.Score).ToList();
+        }
+
+        // A ranked line's rank; for an unranked one, the place its score
+        // would take: after every ranked line at or above it, since ties rank
+        // the line that set its score first.
+        private static int MockPlace(
+            CouchGamesMockLeaderboard board,
+            List<CouchGamesMockLine> rows,
+            CouchGamesMockLine line)
+        {
+            var index = rows.IndexOf(line);
+            if (index >= 0)
+                return index + 1;
+            return 1 + rows.Count(item => !MockBeats(board, line.Score, item.Score));
+        }
+
+        // As the platform orders them: the local player, then the others
+        // with a name by name, then guests, who have no name.
+        private static CouchGamesLeaderboardMember[] MockMembers(CouchGamesMockLine line)
+        {
+            var members = line.Members.Where(member => member != null).ToList();
+            var reader = members
+                .Where(member => member.IsPlayer)
+                .Take(1)
+                .Select(member => new CouchGamesLeaderboardMember(
+                    member.IsGuest ? null : CouchGamesSdk.LocalPlayer?.Username ?? "Player 1",
+                    member.IsGuest,
+                    true));
+            var named = members
+                .Where(member => !member.IsPlayer && !member.Guest)
+                .Select(member => member.Name ?? string.Empty)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .Select(name => new CouchGamesLeaderboardMember(name, false, false));
+            var guests = members
+                .Where(member => !member.IsPlayer && member.Guest)
+                .Select(member => new CouchGamesLeaderboardMember(null, true, false));
+            return reader.Concat(named).Concat(guests).ToArray();
         }
 
         internal void SendLobbyEvent(string eventName, string dataJson, CouchLobbyTarget target)

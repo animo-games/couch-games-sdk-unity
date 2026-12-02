@@ -9,6 +9,25 @@ mergeInto(LibraryManager.library, {
         var objectName = UTF8ToString(objectPtr);
         var callback = UTF8ToString(callbackPtr);
 
+        // getLeaderboard: JsonUtility reads a null string as an empty one, so
+        // each line member gains `hasName`, true when its `name` is a string
+        // (a guest's is null). The platform's answer is left untouched.
+        function markNamedMembers(key, value) {
+            if (key !== 'members' || !Array.isArray(value))
+                return value;
+            return value.map(function (member) {
+                if (!member || typeof member !== 'object')
+                    return member;
+                var marked = {};
+                for (var field in member) {
+                    if (Object.prototype.hasOwnProperty.call(member, field))
+                        marked[field] = member[field];
+                }
+                marked.hasName = typeof member.name === 'string';
+                return marked;
+            });
+        }
+
         function send(success, result, error) {
             var isPlatformResponse = result && typeof result === 'object' &&
                 (Object.prototype.hasOwnProperty.call(result, 'success') ||
@@ -53,7 +72,8 @@ mergeInto(LibraryManager.library, {
                 success: platformSuccess,
                 error: platformError,
                 payloadJson: JSON.stringify(payload),
-                rawJson: JSON.stringify(typeof result === 'undefined' ? null : result),
+                rawJson: JSON.stringify(typeof result === 'undefined' ? null : result,
+                    method === 'getLeaderboard' ? markNamedMembers : undefined),
                 persisted: isPlatformResponse && result.persisted === true,
                 conflict: isPlatformResponse && result.conflict === true,
                 hasCurrentRevision: hasCurrentRevision,
