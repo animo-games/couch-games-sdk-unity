@@ -422,6 +422,52 @@ namespace Animo.CouchGames
         }
 
         /// <summary>
+        /// Reads metadata shared across all of this developer's games for the
+        /// current player (decision 0092). Requires platform support; fails on
+        /// older platform builds or for games with no developer.
+        /// </summary>
+        public static Task<CouchGamesResponse> GetSharedMetadataAsync()
+        {
+            return CouchGamesRuntime.Instance.InvokeAsync("getSharedMetadata", "[]");
+        }
+
+        /// <summary>
+        /// Sets one key in the developer-wide shared metadata store for the
+        /// current player (decision 0092). There is no clear-all; use
+        /// <see cref="DeleteSharedMetadataAsync"/> to remove one key.
+        /// <see cref="CouchGamesResponse.PayloadJson"/> is the shared metadata
+        /// after the write.
+        /// </summary>
+        public static Task<CouchGamesResponse> SetSharedMetadataAsync(
+            string category,
+            string key,
+            string value)
+        {
+            var runtime = CouchGamesRuntime.Instance;
+            if (runtime.IsMock)
+                return Task.FromResult(runtime.SetMockSharedMetadata(category, key, value));
+            return runtime.InvokeAsync(
+                "setSharedMetadata",
+                JsonArray(JsonString(category), JsonString(key), JsonString(value)));
+        }
+
+        /// <summary>
+        /// Removes one key from the developer-wide shared metadata store. A
+        /// category left with no keys disappears.
+        /// <see cref="CouchGamesResponse.PayloadJson"/> is the shared metadata
+        /// after the delete.
+        /// </summary>
+        public static Task<CouchGamesResponse> DeleteSharedMetadataAsync(string category, string key)
+        {
+            var runtime = CouchGamesRuntime.Instance;
+            if (runtime.IsMock)
+                return Task.FromResult(runtime.DeleteMockSharedMetadata(category, key));
+            return runtime.InvokeAsync(
+                "deleteSharedMetadata",
+                JsonArray(JsonString(category), JsonString(key)));
+        }
+
+        /// <summary>
         /// Queues an optional gameplay event for your own analysis. Never fails;
         /// the platform sends the queue every 5 seconds or at 25 events.
         /// <paramref name="propertiesJson"/> is a flat JSON object of strings,

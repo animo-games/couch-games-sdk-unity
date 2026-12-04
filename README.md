@@ -235,7 +235,9 @@ experience data and date (`GetExperienceDataAsync()`, `GetExperienceDateAsync()`
 `GetExperienceDateSync()`), experience files, shared game assets
 (`GetSharedRootAsync()`, `GetSharedFileUrlAsync()`, `GetSharedFileInfoAsync()`),
 game metadata (`GetGameMetadataAsync()`, `SetGameMetadataAsync()`,
-`DeleteGameMetadataAsync()`, `ClearGameMetadataAsync()`), achievements
+`DeleteGameMetadataAsync()`, `ClearGameMetadataAsync()`), shared developer
+metadata (`GetSharedMetadataAsync()`, `SetSharedMetadataAsync()`,
+`DeleteSharedMetadataAsync()`), achievements
 (`UnlockAchievementAsync()`, `GetAchievementsAsync()`), session stats
 (`GetSessionStatsAsync()`), telemetry, play modes, fullscreen and mute,
 leaderboards, the lobby, WebRTC signaling, and `ListExperiencesAsync()` /
@@ -253,7 +255,11 @@ var url = await CouchGamesSdk.GetSharedFileUrlAsync("audio/theme.ogg");
 The mock records `CompleteCampaignAsync()` once (it doesn't know which
 experience is the campaign), keeps every `Track()` call in
 `CouchGamesMock.TrackedEvents` instead of sending it, has no shared assets, and
-doesn't simulate signaling.
+doesn't simulate signaling. Shared metadata (`GetSharedMetadataAsync()`,
+`SetSharedMetadataAsync()`, `DeleteSharedMetadataAsync()`) shares one store
+across all of a developer's games for the player (with no clear-all) and
+requires platform support — older platform builds and games with no developer
+answer `Success == false`.
 
 ### Play modes
 
