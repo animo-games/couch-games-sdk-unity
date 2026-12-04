@@ -437,7 +437,7 @@ namespace Animo.CouchGames
                     CouchGamesSaveStatus.NotFound,
                     "No save found",
                     "null",
-                    BuildMetadataJson(),
+                    BuildMetadataJson(_mockStore.metadata),
                     null,
                     MockSimulateHostAuthoritative);
             }
@@ -446,7 +446,7 @@ namespace Animo.CouchGames
                 CouchGamesSaveStatus.Found,
                 "",
                 _mockStore.saveJson,
-                BuildMetadataJson(),
+                BuildMetadataJson(_mockStore.metadata),
                 StoredMockRevision(),
                 MockSimulateHostAuthoritative);
         }
@@ -489,19 +489,47 @@ namespace Animo.CouchGames
 
         internal bool MockHasSave => !string.IsNullOrEmpty(_mockStore?.saveJson);
 
-        internal CouchGamesResponse SetMockMetadata(string category, string key, string value)
+        private static bool IsReservedMetadataName(string name)
         {
-            var entry = _mockStore.metadata.FirstOrDefault(item =>
+            return name == "__proto__" || name == "constructor" || name == "prototype";
+        }
+
+        private CouchGamesResponse SetMockMetadataEntry(
+            List<MockMetadataEntry> store,
+            string category,
+            string key,
+            string value)
+        {
+            if (IsReservedMetadataName(category) || IsReservedMetadataName(key))
+                return CouchGamesResponse.Failed("Reserved game metadata name");
+            var entry = store.FirstOrDefault(item =>
                 item.category == category && item.key == key);
             if (entry == null)
             {
                 entry = new MockMetadataEntry { category = category, key = key };
-                _mockStore.metadata.Add(entry);
+                store.Add(entry);
             }
 
             entry.value = value ?? string.Empty;
             PersistMock();
-            return CouchGamesResponse.Ok();
+            var metadataJson = BuildMetadataJson(store);
+            return new CouchGamesResponse(true, string.Empty, metadataJson, metadataJson);
+        }
+
+        private CouchGamesResponse DeleteMockMetadataEntry(
+            List<MockMetadataEntry> store,
+            string category,
+            string key)
+        {
+            store.RemoveAll(item => item.category == category && item.key == key);
+            PersistMock();
+            var metadataJson = BuildMetadataJson(store);
+            return new CouchGamesResponse(true, string.Empty, metadataJson, metadataJson);
+        }
+
+        internal CouchGamesResponse SetMockMetadata(string category, string key, string value)
+        {
+            return SetMockMetadataEntry(_mockStore.metadata, category, key, value);
         }
 
         internal CouchGamesResponse UnlockMockAchievement(string key)
@@ -523,10 +551,17 @@ namespace Animo.CouchGames
         /// <summary>Removes one key; a category left with no keys disappears with it.</summary>
         internal CouchGamesResponse DeleteMockMetadata(string category, string key)
         {
-            _mockStore.metadata.RemoveAll(item => item.category == category && item.key == key);
-            PersistMock();
-            var metadataJson = BuildMetadataJson();
-            return new CouchGamesResponse(true, string.Empty, metadataJson, metadataJson);
+            return DeleteMockMetadataEntry(_mockStore.metadata, category, key);
+        }
+
+        internal CouchGamesResponse SetMockSharedMetadata(string category, string key, string value)
+        {
+            return SetMockMetadataEntry(_mockStore.sharedMetadata, category, key, value);
+        }
+
+        internal CouchGamesResponse DeleteMockSharedMetadata(string category, string key)
+        {
+            return DeleteMockMetadataEntry(_mockStore.sharedMetadata, category, key);
         }
 
         internal void TrackMock(string eventName, string propertiesJson)
@@ -1027,7 +1062,9 @@ namespace Animo.CouchGames
                     return CouchGamesResponse.Ok(CouchGamesSdk.JsonString(
                         _mockExperience != null ? _mockExperience.ActivatedAt : _mockStore.experienceDate));
                 case "getGameMetadata":
-                    return CouchGamesResponse.Ok(BuildMetadataJson());
+                    return CouchGamesResponse.Ok(BuildMetadataJson(_mockStore.metadata));
+                case "getSharedMetadata":
+                    return CouchGamesResponse.Ok(BuildMetadataJson(_mockStore.sharedMetadata));
                 case "getAchievements":
                     return CouchGamesResponse.Ok(JsonUtility.ToJson(
                         new MockAchievementsEnvelope { achievements = _mockStore.achievements.ToArray() }));
@@ -1141,9 +1178,26 @@ namespace Animo.CouchGames
             return CouchGamesResponse.Ok();
         }
 
-        private string BuildMetadataJson()
+        private static string BuildMetadataJson(IReadOnlyList<MockMetadataEntry> entries)
         {
-            var categoryProperties = _mockStore.metadata
+            var valid = entries
+                .Where(entry =>
+                    !IsReservedMetadataName(entry.category) &&
+                    !IsReservedMetadataName(entry.key))
+                .ToList();
+            var categoryNames = new HashSet<string>(
+                valid.Select(entry => entry.category ?? string.Empty),
+                StringComparer.Ordinal);
+            var rootProperties = valid
+                .Where(entry => !categoryNames.Contains(entry.key ?? string.Empty))
+                .GroupBy(entry => entry.key ?? string.Empty)
+                .Select(group =>
+                {
+                    var entry = group.Last();
+                    return CouchGamesSdk.JsonString(entry.key) + ":" +
+                           CouchGamesSdk.JsonString(entry.value);
+                });
+            var categoryProperties = valid
                 .GroupBy(entry => entry.category ?? string.Empty)
                 .Select(group =>
                 {
@@ -1152,15 +1206,7 @@ namespace Animo.CouchGames
                         CouchGamesSdk.JsonString(entry.value));
                     return CouchGamesSdk.JsonString(group.Key) + ":{" + string.Join(",", values) + "}";
                 });
-            var rootProperties = _mockStore.metadata
-                .GroupBy(entry => entry.key ?? string.Empty)
-                .Select(group =>
-                {
-                    var entry = group.Last();
-                    return CouchGamesSdk.JsonString(entry.key) + ":" +
-                           CouchGamesSdk.JsonString(entry.value);
-                });
-            return "{" + string.Join(",", categoryProperties.Concat(rootProperties)) + "}";
+            return "{" + string.Join(",", rootProperties.Concat(categoryProperties)) + "}";
         }
 
         private void FoldGameplayTime()
@@ -1212,7 +1258,13 @@ namespace Animo.CouchGames
             try
             {
                 if (File.Exists(MockPath))
-                    return JsonUtility.FromJson<MockStore>(File.ReadAllText(MockPath)) ?? new MockStore();
+                {
+                    var loaded = JsonUtility.FromJson<MockStore>(File.ReadAllText(MockPath)) ?? new MockStore();
+                    loaded.metadata ??= new List<MockMetadataEntry>();
+                    loaded.sharedMetadata ??= new List<MockMetadataEntry>();
+                    loaded.achievements ??= new List<MockAchievement>();
+                    return loaded;
+                }
             }
             catch (Exception exception)
             {
@@ -1288,6 +1340,7 @@ namespace Animo.CouchGames
             public bool gameplayCompleted;
             public bool campaignCompleted;
             public List<MockMetadataEntry> metadata = new List<MockMetadataEntry>();
+            public List<MockMetadataEntry> sharedMetadata = new List<MockMetadataEntry>();
             public List<MockAchievement> achievements = new List<MockAchievement>();
         }
 
