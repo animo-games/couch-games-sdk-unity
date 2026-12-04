@@ -141,8 +141,8 @@ CouchGamesSdk.Lobby.SendEvent(
 
 An optional `CouchLobbyTarget` narrows an event by `UserId`, `Role` or both.
 `PlayerJoined` and `PlayerLeft` fire before `PlayersChanged`;
-`GetPlayer(userId)`, `GetHost()` and `GetGuests()` read the roster, and
-`CouchGamesSdk.LocalPlayer` is this player.
+`GetPlayer(userId)`, `GetHost()`, `GetGuests()`, `GetMe()` and `IsHost()` read
+the roster and local seat, and `CouchGamesSdk.LocalPlayer` is this player.
 Delivery rules are in the [lobby guide](https://developer.couchgames.com/docs/multiplayer#talk-through-the-lobby), and what to do after a dropped connection in
 [Recover from dropped connections](https://developer.couchgames.com/docs/multiplayer#recover-from-dropped-connections).
 
@@ -229,10 +229,15 @@ do what the window's buttons do.
 ## Supported platform API
 
 Everything in the [guide](https://developer.couchgames.com/docs): saves
-(including `FlushSavesAsync()`), gameplay and `CompleteCampaignAsync()`,
-experience data and date, experience files, shared game assets, game metadata
-(including `DeleteGameMetadataAsync()` and `ClearGameMetadataAsync()`),
-achievements, session stats, telemetry, play modes, fullscreen and mute,
+(including `FlushSavesAsync()`), gameplay (`GameplayStartAsync()`,
+`GameplayEndAsync()`, `GameplayCompleteAsync()`, `CompleteCampaignAsync()`),
+experience data and date (`GetExperienceDataAsync()`, `GetExperienceDateAsync()`,
+`GetExperienceDateSync()`), experience files, shared game assets
+(`GetSharedRootAsync()`, `GetSharedFileUrlAsync()`, `GetSharedFileInfoAsync()`),
+game metadata (`GetGameMetadataAsync()`, `SetGameMetadataAsync()`,
+`DeleteGameMetadataAsync()`, `ClearGameMetadataAsync()`), achievements
+(`UnlockAchievementAsync()`, `GetAchievementsAsync()`), session stats
+(`GetSessionStatsAsync()`), telemetry, play modes, fullscreen and mute,
 leaderboards, the lobby, WebRTC signaling, and `ListExperiencesAsync()` /
 `OpenExperienceAsync(experienceId)`.
 
@@ -396,8 +401,9 @@ names it can't read, generated handles, or the read limit. On a platform build w
 ### WebRTC signaling
 
 `CouchGamesSdk.WebRtc` finds the other player: `ConnectSignalingAsync(code)`,
-`SendSignal(peerId, json)`, and the `PeerExists`, `PeerJoined`, `PeerLeft` and
-`SignalReceived` events ([guide](https://developer.couchgames.com/docs/multiplayer#connect-players-with-webrtc)).
+`SendSignal(peerId, json)`, `Disconnect()`, `RequestPeers()`, `RequestIceServers()`,
+and the `PeerExists`, `PeerJoined`, `PeerLeft`, `SignalReceived`, `PeersReceived`,
+`IceServersReceived` and `SignalingClosed` events ([guide](https://developer.couchgames.com/docs/multiplayer#connect-players-with-webrtc)).
 Unity's WebGL player has no WebRTC of its own, so the peer connection itself
 is yours: a WebRTC package, or your own JavaScript.
 
