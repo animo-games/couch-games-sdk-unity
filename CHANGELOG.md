@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Added developer-wide shared metadata (decision 0092):
+  `GetSharedMetadataAsync()`, `SetSharedMetadataAsync(category, key, value)`
+  and `DeleteSharedMetadataAsync(category, key)`. It is one store across all
+  of a developer's games for the player, with no clear-all. For a game with no
+  developer, the get answers a null payload, and set and delete fail with
+  "This game has no shared metadata". A platform build without these calls
+  fails.
+- Added `SetSharedMetadataJsonAsync(category, key, valueJson)`, which stores
+  any JSON value (`{"version":10}`), while `SetSharedMetadataAsync` stores a
+  string.
+- The mock keeps one shared metadata store per project and stores
+  `SetSharedMetadataJsonAsync` values as given.
+
 - Breaking: a leaderboard line is now the group that played a game together
   (decision 0090, amended). `CouchGamesLeaderboardEntry` loses `Name` and gains
   `Members`, a list of `CouchGamesLeaderboardMember` (`Name`, null for a guest;
