@@ -303,27 +303,88 @@ namespace Animo.CouchGames
             }
         }
 
-        private static ExperienceFileResult MockExperienceGetFile(string fileName)
+        private static bool TryResolveMockExperienceFile(string fileName, out string path, out string error)
         {
+            path = null;
             if (!IsBasename(fileName))
             {
                 // Basenames only, matching the platform. A path would escape
                 // the folder.
-                return ExperienceFileResult.Failed($"Not a basename: '{fileName}'");
+                error = $"Not a basename: '{fileName}'";
+                return false;
             }
             if (!IsMockExperiencePayload(fileName))
-                return ExperienceFileResult.Failed($"Not an experience file: '{fileName}'");
+            {
+                error = $"Not an experience file: '{fileName}'";
+                return false;
+            }
 
-            var path = Path.Combine(CouchGamesMock.ExperienceFilesDirectory, fileName);
             try
             {
-                if (!File.Exists(path))
-                    return ExperienceFileResult.Failed($"No file at {path}");
+                var directory = CouchGamesMock.ExperienceFilesDirectory;
+                if (string.IsNullOrEmpty(directory))
+                {
+                    error = "No mock experience folder configured";
+                    return false;
+                }
+
+                var candidate = Path.Combine(directory, fileName);
+                if (!File.Exists(candidate))
+                {
+                    error = $"No file at {candidate}";
+                    return false;
+                }
+                path = candidate;
+                error = null;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                error = exception.Message;
+                return false;
+            }
+        }
+
+        private static ExperienceFileResult MockExperienceGetFile(string fileName)
+        {
+            if (!TryResolveMockExperienceFile(fileName, out var path, out var error))
+                return ExperienceFileResult.Failed(error);
+            try
+            {
                 return ExperienceFileResult.Ok(File.ReadAllBytes(path));
             }
             catch (Exception exception)
             {
                 return ExperienceFileResult.Failed(exception.Message);
+            }
+        }
+
+        internal string GetMockExperienceFileUrl(string fileName)
+        {
+            if (!TryResolveMockExperienceFile(fileName, out var path, out _))
+                return null;
+            try
+            {
+                return new Uri(Path.GetFullPath(path)).AbsoluteUri;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError($"CouchGames: experience file URL '{fileName}' unavailable: {exception.Message}");
+                return null;
+            }
+        }
+
+        private static CouchGamesResponse MockExperienceGetFileUrl(string fileName)
+        {
+            if (!TryResolveMockExperienceFile(fileName, out var path, out _))
+                return CouchGamesResponse.Ok("null");
+            try
+            {
+                return CouchGamesResponse.Ok(CouchGamesSdk.JsonString(new Uri(Path.GetFullPath(path)).AbsoluteUri));
+            }
+            catch (Exception exception)
+            {
+                return CouchGamesResponse.Failed(exception.Message);
             }
         }
 
@@ -1016,6 +1077,12 @@ namespace Animo.CouchGames
             PublishMockPlayers();
         }
 
+        private static string FirstMockStringArgument(string argumentsJson)
+        {
+            var arguments = JsonUtility.FromJson<MockStringArguments>("{\"values\":" + argumentsJson + "}");
+            return arguments?.values?.FirstOrDefault();
+        }
+
         private CouchGamesResponse InvokeMock(string method, string argumentsJson)
         {
             switch (method)
@@ -1056,8 +1123,9 @@ namespace Animo.CouchGames
                         .ToArray());
                     return new CouchGamesResponse(true, "", listJson, listJson, streak: CouchGamesMock.Streak);
                 case "openExperience":
-                    var arguments = JsonUtility.FromJson<MockStringArguments>("{\"values\":" + argumentsJson + "}");
-                    return OpenMockExperience(arguments?.values?.FirstOrDefault());
+                    return OpenMockExperience(FirstMockStringArgument(argumentsJson));
+                case "experience.getFileURL":
+                    return MockExperienceGetFileUrl(FirstMockStringArgument(argumentsJson));
                 case "getExperienceDate":
                     return CouchGamesResponse.Ok(CouchGamesSdk.JsonString(
                         _mockExperience != null ? _mockExperience.ActivatedAt : _mockStore.experienceDate));

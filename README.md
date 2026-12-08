@@ -174,13 +174,16 @@ foreach (var fileName in await CouchGamesSdk.Experience.ListFilesAsync())
 | --- | --- |
 | `ListFilesAsync()` | Every basename on the current experience, in upload order |
 | `HasFile(name)` | Whether that basename is on the current experience |
+| `GetFileUrlAsync(name)` | The file's URL on the platform (or a `file://` URI in the mock), or `null` when missing or unavailable |
 | `GetFileAsync(name)` | The file's bytes, or `null` on failure |
 | `GetFileTextAsync(name)` | The file as UTF-8 (byte-order mark removed), or `null` on failure |
 | `GetFileJsonAsync<T>(name)` | The file parsed with `JsonUtility`, or `default` on failure |
 
-Failures (an unknown name, a failed download, a switch mid-flight, or JSON that
-doesn't parse) return `null`/`default` and log the reason with
-`Debug.LogError`. A zero-byte file returns an empty array, not `null`.
+Failures in `GetFileAsync`, `GetFileTextAsync`, and `GetFileJsonAsync` (an
+unknown name, a failed download, a switch mid-flight, or JSON that doesn't
+parse) return `null`/`default` and log the reason with `Debug.LogError`.
+`GetFileUrlAsync` returns `null` when a file is absent without logging an error.
+A zero-byte file returns an empty array, not `null`.
 
 `JsonUtility` reads only an **object** at the top level. For a file whose root
 is an array, wrap it in an object, or read it with `GetFileTextAsync` and a

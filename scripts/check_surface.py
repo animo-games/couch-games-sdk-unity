@@ -185,6 +185,11 @@ def main() -> int:
 
     config = json.loads(config_path.read_text(encoding="utf-8"))
     plumbing = set(config.get("plumbing", []))
+    overrides = (
+        config["overrides"]
+        if "overrides" in config and config["overrides"] is not None
+        else {}
+    )
 
     readme_path = ROOT / "README.md"
     if not readme_path.exists():
@@ -214,6 +219,38 @@ def main() -> int:
             problems.append(
                 f"unity: sdk-surface.json plumbing entry '{entry}' does not exist in extracted surface"
             )
+
+    if not isinstance(overrides, dict):
+        problems.append("unity: sdk-surface.json 'overrides' must be a JSON object")
+    else:
+        namespace_candidates = {
+            "": ("",),
+            "game": ("",),
+            "lobby": ("Lobby",),
+            "webrtc": ("WebRtc",),
+            "experience": ("Experience",),
+        }
+        for key, target in sorted(overrides.items()):
+            if not isinstance(key, str) or not key or not isinstance(target, str) or not target:
+                problems.append(
+                    f"unity: sdk-surface.json overrides entry '{key}' must have a non-empty key and string target"
+                )
+                continue
+            candidates = (target, f"{target}Async", f"{target}Sync")
+            if "." in target:
+                matched = any(candidate in all_qualified for candidate in candidates)
+            else:
+                manifest_ns = key.split(".", 1)[0] if "." in key else ""
+                ns_pool = namespace_candidates.get(manifest_ns, ("",))
+                matched = any(
+                    candidate in surface.get(ns, set())
+                    for ns in ns_pool
+                    for candidate in candidates
+                )
+            if not matched:
+                problems.append(
+                    f"unity: sdk-surface.json overrides maps '{key}' to '{target}', which does not exist in extracted surface"
+                )
 
     if problems:
         print(

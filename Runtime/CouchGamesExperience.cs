@@ -52,6 +52,29 @@ namespace Animo.CouchGames
         }
 
         /// <summary>
+        /// The current experience's URL for one file, by basename, or null when
+        /// the file is missing or unavailable. Never key persistent state off
+        /// the URL: it embeds an experience id that rotates.
+        /// </summary>
+        public async Task<string> GetFileUrlAsync(string fileName)
+        {
+            if (string.IsNullOrEmpty(fileName))
+                return null;
+            var runtime = CouchGamesRuntime.Instance;
+            if (runtime.IsMock)
+                return runtime.GetMockExperienceFileUrl(fileName);
+            var response = await runtime.InvokeAsync(
+                "experience.getFileURL",
+                CouchGamesSdk.JsonArray(CouchGamesSdk.JsonString(fileName)));
+            if (!response.Success)
+            {
+                Debug.LogError($"CouchGames: experience file URL '{fileName}' unavailable: {response.Error}");
+                return null;
+            }
+            return CouchGamesSdk.ReadJsonString(response.PayloadJson);
+        }
+
+        /// <summary>
         /// Bytes for one file, by basename. Null on failure, with the reason
         /// logged as an error -- an unknown name, a failed download, or an
         /// experience rotation mid-flight. A zero-byte file returns an empty
