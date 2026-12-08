@@ -174,6 +174,7 @@ foreach (var fileName in await CouchGamesSdk.Experience.ListFilesAsync())
 | --- | --- |
 | `ListFilesAsync()` | Every basename on the current experience, in upload order |
 | `HasFile(name)` | Whether that basename is on the current experience |
+| `GetFileUrlAsync(name)` | The file's URL on the platform (or a `file://` URI in the mock), or `null` when missing or unavailable |
 | `GetFileAsync(name)` | The file's bytes, or `null` on failure |
 | `GetFileTextAsync(name)` | The file as UTF-8 (byte-order mark removed), or `null` on failure |
 | `GetFileJsonAsync<T>(name)` | The file parsed with `JsonUtility`, or `default` on failure |

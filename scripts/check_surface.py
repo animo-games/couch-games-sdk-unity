@@ -185,6 +185,7 @@ def main() -> int:
 
     config = json.loads(config_path.read_text(encoding="utf-8"))
     plumbing = set(config.get("plumbing", []))
+    overrides = config.get("overrides") or {}
 
     readme_path = ROOT / "README.md"
     if not readme_path.exists():
@@ -214,6 +215,22 @@ def main() -> int:
             problems.append(
                 f"unity: sdk-surface.json plumbing entry '{entry}' does not exist in extracted surface"
             )
+
+    if not isinstance(overrides, dict):
+        problems.append("unity: sdk-surface.json 'overrides' must be a JSON object")
+    else:
+        for key, target in sorted(overrides.items()):
+            if not isinstance(key, str) or not isinstance(target, str) or not target:
+                problems.append(
+                    f"unity: sdk-surface.json overrides entry '{key}' must map to a non-empty string"
+                )
+                continue
+            pool = all_qualified if "." in target else all_members
+            candidates = (target, f"{target}Async", f"{target}Sync")
+            if not any(candidate in pool for candidate in candidates):
+                problems.append(
+                    f"unity: sdk-surface.json overrides maps '{key}' to '{target}', which does not exist in extracted surface"
+                )
 
     if problems:
         print(
