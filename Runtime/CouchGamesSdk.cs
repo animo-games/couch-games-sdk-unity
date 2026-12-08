@@ -423,8 +423,11 @@ namespace Animo.CouchGames
 
         /// <summary>
         /// Reads metadata shared across all of this developer's games for the
-        /// current player (decision 0092). Requires platform support; fails on
-        /// older platform builds or for games with no developer.
+        /// current player (decision 0092).
+        /// <see cref="CouchGamesResponse.PayloadJson"/> is
+        /// <c>{ category: { key: value } }</c>, with every key also mirrored at
+        /// the root. For a game with no developer it succeeds with PayloadJson
+        /// <c>null</c>. Older platform builds lack the call and fail.
         /// </summary>
         public static Task<CouchGamesResponse> GetSharedMetadataAsync()
         {
@@ -436,7 +439,9 @@ namespace Animo.CouchGames
         /// current player (decision 0092). There is no clear-all; use
         /// <see cref="DeleteSharedMetadataAsync"/> to remove one key.
         /// <see cref="CouchGamesResponse.PayloadJson"/> is the shared metadata
-        /// after the write.
+        /// after the write. The value is stored as a JSON string; use
+        /// <see cref="SetSharedMetadataJsonAsync"/> for any other JSON value. A
+        /// game with no developer fails with "This game has no shared metadata".
         /// </summary>
         public static Task<CouchGamesResponse> SetSharedMetadataAsync(
             string category,
@@ -452,10 +457,32 @@ namespace Animo.CouchGames
         }
 
         /// <summary>
+        /// Like <see cref="SetSharedMetadataAsync"/>, but <paramref name="valueJson"/>
+        /// is one JSON value, sent as is (for example <c>{"version":1}</c>); null or
+        /// empty sends JSON null. The SDK doesn't check it: text that isn't one JSON
+        /// value fails in the WebGL bridge or is stored wrongly, and the mock stores it
+        /// as given.
+        /// </summary>
+        public static Task<CouchGamesResponse> SetSharedMetadataJsonAsync(
+            string category,
+            string key,
+            string valueJson)
+        {
+            var runtime = CouchGamesRuntime.Instance;
+            if (runtime.IsMock)
+                return Task.FromResult(runtime.SetMockSharedMetadataJson(category, key, valueJson));
+            return runtime.InvokeAsync(
+                "setSharedMetadata",
+                JsonArray(JsonString(category), JsonString(key),
+                    string.IsNullOrEmpty(valueJson) ? "null" : valueJson));
+        }
+
+        /// <summary>
         /// Removes one key from the developer-wide shared metadata store. A
         /// category left with no keys disappears.
         /// <see cref="CouchGamesResponse.PayloadJson"/> is the shared metadata
-        /// after the delete.
+        /// after the delete. A game with no developer fails with "This game has
+        /// no shared metadata".
         /// </summary>
         public static Task<CouchGamesResponse> DeleteSharedMetadataAsync(string category, string key)
         {

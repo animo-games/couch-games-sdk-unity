@@ -240,7 +240,7 @@ experience data and date (`GetExperienceDataAsync()`, `GetExperienceDateAsync()`
 game metadata (`GetGameMetadataAsync()`, `SetGameMetadataAsync()`,
 `DeleteGameMetadataAsync()`, `ClearGameMetadataAsync()`), shared developer
 metadata (`GetSharedMetadataAsync()`, `SetSharedMetadataAsync()`,
-`DeleteSharedMetadataAsync()`), achievements
+`SetSharedMetadataJsonAsync()`, `DeleteSharedMetadataAsync()`), achievements
 (`UnlockAchievementAsync()`, `GetAchievementsAsync()`), session stats
 (`GetSessionStatsAsync()`), telemetry, play modes, fullscreen and mute,
 leaderboards, the lobby, WebRTC signaling, and `ListExperiencesAsync()` /
@@ -250,6 +250,7 @@ leaderboards, the lobby, WebRTC signaling, and `ListExperiencesAsync()` /
 var done = await CouchGamesSdk.CompleteCampaignAsync();   // done.AlreadyCompleted on a repeat
 var sent = await CouchGamesSdk.FlushSavesAsync();         // sent.Persisted, sent.Flushed
 await CouchGamesSdk.DeleteGameMetadataAsync("settings", "volume");
+await CouchGamesSdk.SetSharedMetadataJsonAsync("tapestry", "tutorial", "{\"version\":1}");
 CouchGamesSdk.Track("level_complete", "{\"level\":3,\"success\":true}");
 await CouchGamesSdk.FlushTelemetryAsync();
 var url = await CouchGamesSdk.GetSharedFileUrlAsync("audio/theme.ogg");
@@ -258,11 +259,18 @@ var url = await CouchGamesSdk.GetSharedFileUrlAsync("audio/theme.ogg");
 The mock records `CompleteCampaignAsync()` once (it doesn't know which
 experience is the campaign), keeps every `Track()` call in
 `CouchGamesMock.TrackedEvents` instead of sending it, has no shared assets, and
-doesn't simulate signaling. Shared metadata (`GetSharedMetadataAsync()`,
-`SetSharedMetadataAsync()`, `DeleteSharedMetadataAsync()`) shares one store
-across all of a developer's games for the player (with no clear-all) and
-requires platform support — older platform builds and games with no developer
-answer `Success == false`.
+doesn't simulate signaling.
+
+On the platform, shared metadata (`GetSharedMetadataAsync()`,
+`SetSharedMetadataAsync()`, `SetSharedMetadataJsonAsync()`,
+`DeleteSharedMetadataAsync()`) is one store across all of a developer's games
+for the player, with no clear-all. `SetSharedMetadataJsonAsync()` stores any
+JSON value, while `SetSharedMetadataAsync()` stores a string. For a game with
+no developer, the get succeeds with a `null` payload, and set and delete fail
+with "This game has no shared metadata". Older platform builds lack the calls
+and fail. The mock keeps one shared metadata store per project, next to that
+project's game metadata. It stores JSON values as given without checking them,
+so an invalid value breaks the mock's shared payload until that key is deleted.
 
 ### Play modes
 

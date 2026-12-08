@@ -559,7 +559,8 @@ namespace Animo.CouchGames
             List<MockMetadataEntry> store,
             string category,
             string key,
-            string value)
+            string value,
+            string valueJson)
         {
             if (IsReservedMetadataName(category) || IsReservedMetadataName(key))
                 return CouchGamesResponse.Failed("Reserved game metadata name");
@@ -571,7 +572,9 @@ namespace Animo.CouchGames
                 store.Add(entry);
             }
 
-            entry.value = value ?? string.Empty;
+            // One kind of value at a time: a string write clears the JSON and vice versa.
+            entry.value = valueJson == null ? value ?? string.Empty : string.Empty;
+            entry.valueJson = valueJson ?? string.Empty;
             PersistMock();
             var metadataJson = BuildMetadataJson(store);
             return new CouchGamesResponse(true, string.Empty, metadataJson, metadataJson);
@@ -590,7 +593,7 @@ namespace Animo.CouchGames
 
         internal CouchGamesResponse SetMockMetadata(string category, string key, string value)
         {
-            return SetMockMetadataEntry(_mockStore.metadata, category, key, value);
+            return SetMockMetadataEntry(_mockStore.metadata, category, key, value, null);
         }
 
         internal CouchGamesResponse UnlockMockAchievement(string key)
@@ -617,7 +620,13 @@ namespace Animo.CouchGames
 
         internal CouchGamesResponse SetMockSharedMetadata(string category, string key, string value)
         {
-            return SetMockMetadataEntry(_mockStore.sharedMetadata, category, key, value);
+            return SetMockMetadataEntry(_mockStore.sharedMetadata, category, key, value, null);
+        }
+
+        internal CouchGamesResponse SetMockSharedMetadataJson(string category, string key, string valueJson)
+        {
+            return SetMockMetadataEntry(_mockStore.sharedMetadata, category, key, null,
+                string.IsNullOrEmpty(valueJson) ? "null" : valueJson);
         }
 
         internal CouchGamesResponse DeleteMockSharedMetadata(string category, string key)
@@ -1263,7 +1272,7 @@ namespace Animo.CouchGames
                 {
                     var entry = group.Last();
                     return CouchGamesSdk.JsonString(entry.key) + ":" +
-                           CouchGamesSdk.JsonString(entry.value);
+                           EntryValueJson(entry);
                 });
             var categoryProperties = valid
                 .GroupBy(entry => entry.category ?? string.Empty)
@@ -1271,10 +1280,15 @@ namespace Animo.CouchGames
                 {
                     var values = group.Select(entry =>
                         CouchGamesSdk.JsonString(entry.key) + ":" +
-                        CouchGamesSdk.JsonString(entry.value));
+                        EntryValueJson(entry));
                     return CouchGamesSdk.JsonString(group.Key) + ":{" + string.Join(",", values) + "}";
                 });
             return "{" + string.Join(",", rootProperties.Concat(categoryProperties)) + "}";
+        }
+
+        private static string EntryValueJson(MockMetadataEntry entry)
+        {
+            return string.IsNullOrEmpty(entry.valueJson) ? CouchGamesSdk.JsonString(entry.value) : entry.valueJson;
         }
 
         private void FoldGameplayTime()
@@ -1424,6 +1438,8 @@ namespace Animo.CouchGames
             public string category;
             public string key;
             public string value;
+            // Raw JSON from SetSharedMetadataJsonAsync, emitted as is; empty means value is a string.
+            public string valueJson;
         }
 
         [Serializable]
