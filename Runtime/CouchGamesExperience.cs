@@ -60,7 +60,10 @@ namespace Animo.CouchGames
         {
             if (string.IsNullOrEmpty(fileName))
                 return null;
-            var response = await CouchGamesRuntime.Instance.InvokeAsync(
+            var runtime = CouchGamesRuntime.Instance;
+            if (runtime.IsMock)
+                return runtime.GetMockExperienceFileUrl(fileName);
+            var response = await runtime.InvokeAsync(
                 "experience.getFileURL",
                 CouchGamesSdk.JsonArray(CouchGamesSdk.JsonString(fileName)));
             if (!response.Success)

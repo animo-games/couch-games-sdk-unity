@@ -319,16 +319,16 @@ namespace Animo.CouchGames
                 return false;
             }
 
-            var directory = CouchGamesMock.ExperienceFilesDirectory;
-            if (string.IsNullOrEmpty(directory))
-            {
-                error = "No mock experience folder configured";
-                return false;
-            }
-
-            var candidate = Path.Combine(directory, fileName);
             try
             {
+                var directory = CouchGamesMock.ExperienceFilesDirectory;
+                if (string.IsNullOrEmpty(directory))
+                {
+                    error = "No mock experience folder configured";
+                    return false;
+                }
+
+                var candidate = Path.Combine(directory, fileName);
                 if (!File.Exists(candidate))
                 {
                     error = $"No file at {candidate}";
@@ -356,6 +356,21 @@ namespace Animo.CouchGames
             catch (Exception exception)
             {
                 return ExperienceFileResult.Failed(exception.Message);
+            }
+        }
+
+        internal string GetMockExperienceFileUrl(string fileName)
+        {
+            if (!TryResolveMockExperienceFile(fileName, out var path, out _))
+                return null;
+            try
+            {
+                return new Uri(Path.GetFullPath(path)).AbsoluteUri;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError($"CouchGames: experience file URL '{fileName}' unavailable: {exception.Message}");
+                return null;
             }
         }
 
