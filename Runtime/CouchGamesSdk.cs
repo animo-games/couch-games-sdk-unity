@@ -458,7 +458,7 @@ namespace Animo.CouchGames
 
         /// <summary>
         /// Like <see cref="SetSharedMetadataAsync"/>, but <paramref name="valueJson"/>
-        /// is one JSON value, sent as is (for example <c>{"version":10}</c>); null or
+        /// is one JSON value, sent as is (for example <c>{"version":1}</c>); null or
         /// empty sends JSON null. The SDK doesn't check it: text that isn't one JSON
         /// value fails in the WebGL bridge or is stored wrongly, and the mock stores it
         /// as given.

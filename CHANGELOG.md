@@ -10,7 +10,7 @@
   "This game has no shared metadata". A platform build without these calls
   fails.
 - Added `SetSharedMetadataJsonAsync(category, key, valueJson)`, which stores
-  any JSON value (`{"version":10}`), while `SetSharedMetadataAsync` stores a
+  any JSON value (`{"version":1}`), while `SetSharedMetadataAsync` stores a
   string.
 - The mock keeps one shared metadata store per project and stores
   `SetSharedMetadataJsonAsync` values as given.

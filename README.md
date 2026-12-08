@@ -247,7 +247,7 @@ leaderboards, the lobby, WebRTC signaling, and `ListExperiencesAsync()` /
 var done = await CouchGamesSdk.CompleteCampaignAsync();   // done.AlreadyCompleted on a repeat
 var sent = await CouchGamesSdk.FlushSavesAsync();         // sent.Persisted, sent.Flushed
 await CouchGamesSdk.DeleteGameMetadataAsync("settings", "volume");
-await CouchGamesSdk.SetSharedMetadataJsonAsync("tapestry", "tutorial", "{\"version\":10}");
+await CouchGamesSdk.SetSharedMetadataJsonAsync("tapestry", "tutorial", "{\"version\":1}");
 CouchGamesSdk.Track("level_complete", "{\"level\":3,\"success\":true}");
 await CouchGamesSdk.FlushTelemetryAsync();
 var url = await CouchGamesSdk.GetSharedFileUrlAsync("audio/theme.ogg");
