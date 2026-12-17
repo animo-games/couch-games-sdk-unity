@@ -1,12 +1,12 @@
 {
-  "contractVersion": 4,
+  "contractVersion": 5,
   "sdk": "couch-games-sdk-unity",
   "role": "port",
   "manifest": {
     "repo": "animo-games/couch-netcode-fixtures",
     "path": "connection/manifest.json",
-    "commit": "79a696d7fcabcb0f4cfad295599a328b9d9c80cb",
-    "sha256": "fdd3ef2a2495c8550bbe6b22aeadb58b3e399f10269030dbf41144cc45be0156",
+    "commit": "de75a38e1678ce41d8bea514625a4d24d746b772",
+    "sha256": "cf2cccde7a21003cb6051adbcf4385bd00e8ee842b29c84255fc09cf7810126d",
     "copy": "scripts/connection-manifest.json"
   },
   "guard": {
