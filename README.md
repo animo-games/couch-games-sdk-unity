@@ -424,6 +424,14 @@ and the `PeerExists`, `PeerJoined`, `PeerLeft`, `SignalReceived`, `PeersReceived
 Unity's WebGL player has no WebRTC of its own, so the peer connection itself
 is yours: a WebRTC package, or your own JavaScript.
 
+### Not in this package: the connection layer
+
+The Godot and web SDKs run a multiplayer session for the game and report one
+connection state when a player drops, comes back or leaves. This package
+doesn't: your game reads the lobby's roster and events and handles drops
+itself. `connection-conformance.json` lists the rules those SDKs follow, each
+marked not built here.
+
 ### Gameplay completion and the streak
 
 `await CouchGamesSdk.GameplayCompleteAsync()` records the completion. The

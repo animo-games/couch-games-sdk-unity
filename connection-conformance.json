@@ -1,0 +1,244 @@
+{
+  "contractVersion": 4,
+  "sdk": "couch-games-sdk-unity",
+  "role": "port",
+  "manifest": {
+    "repo": "animo-games/couch-netcode-fixtures",
+    "path": "connection/manifest.json",
+    "commit": "79a696d7fcabcb0f4cfad295599a328b9d9c80cb",
+    "sha256": "fdd3ef2a2495c8550bbe6b22aeadb58b3e399f10269030dbf41144cc45be0156",
+    "copy": "scripts/connection-manifest.json"
+  },
+  "guard": {
+    "pin": {
+      "file": "connection-conformance.json",
+      "key": "manifest.commit"
+    },
+    "contract": {
+      "connection/manifest.json": "scripts/connection-manifest.json"
+    },
+    "sources": []
+  },
+  "rules": {
+    "3.1": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "3.2": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "3.3": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "3.4a": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "3.4b": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "3.4c": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "3.5": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "3.6": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "3.7": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "3.8": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "3.9": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "4.1": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "4.2": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "4.3": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "4.4": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "5.1": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "5.2": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "5.3": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "5.4": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.reconnect.1": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.reconnect.2": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.reconnect.3": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.reconnect.4": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.reconnect.5": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.world.1": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.world.2": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.moves.1": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.moves.2": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.intents.1": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.intents.2": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.intents.3": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.intents.4": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.intents.5": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.slots.1": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.slots.2": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.slots.3": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.role.1": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.role.2": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.routing.1": {
+      "status": "not-applicable",
+      "why": "The package has no WebRTC transport."
+    },
+    "6.routing.2": {
+      "status": "not-applicable",
+      "why": "The package has no WebRTC transport."
+    },
+    "6.routing.3": {
+      "status": "not-applicable",
+      "why": "The package has no WebRTC transport."
+    },
+    "6.routing.4": {
+      "status": "not-applicable",
+      "why": "The package has no WebRTC transport."
+    },
+    "6.routing.5": {
+      "status": "not-applicable",
+      "why": "The package has no WebRTC transport."
+    },
+    "6.dropin.1": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.dropin.2": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.dropin.3": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "6.no-player-left": {
+      "status": "not-built",
+      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+    },
+    "7.states": {
+      "status": "not-applicable",
+      "why": "The package has no rollback stack."
+    },
+    "7.1": {
+      "status": "not-applicable",
+      "why": "The package has no rollback stack."
+    },
+    "7.2": {
+      "status": "not-applicable",
+      "why": "The package has no rollback stack."
+    },
+    "7.3": {
+      "status": "not-applicable",
+      "why": "The package has no rollback stack."
+    },
+    "7.4": {
+      "status": "not-applicable",
+      "why": "The package has no rollback stack."
+    },
+    "7.gone": {
+      "status": "not-applicable",
+      "why": "The package has no rollback stack."
+    },
+    "7.wait": {
+      "status": "not-applicable",
+      "why": "The package has no rollback stack."
+    },
+    "7.5": {
+      "status": "not-applicable",
+      "why": "The package has no rollback stack."
+    }
+  }
+}
