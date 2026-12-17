@@ -1,0 +1,601 @@
+{
+  "schema": "couch.connection.contract/v1",
+  "contractVersion": 4,
+  "contract": "animo-games/platform-dev docs/sdk-connection-contract.md, decision 0095, through #925 (3fde438d), the moved host role ending every member's match (#930) and which dead links are re-routed (#931, 5c543c9e), and the world mark, its asks, role changes and who may hold a slot",
+  "reference": "couch-games-sdk-godot",
+  "notes": "The machine-readable side of the SDK connection contract. Every SDK checks its connection-conformance.json against this file at a pinned commit. Rule ids follow the contract's sections. A rule's cases are the reference SDK's gate cases that check it (gate id, then case or group label as the gate prints it); an empty list means no case yet. Bump contractVersion whenever a rule is added, removed or changed in meaning, or a constant or word changes. reconnectingStops are the session stops that make the connection reconnecting rather than ended; link-rebuild is among them but goes straight back to live (rule 3.3). role-changed stays one: a session still stops role-changed when its own role flips. A hand-wired new host whose session reads the roster before its connection goes reconnecting (role-changed), then live as its own host session starts, then ends host-left when the connection reads the same roster (rule 3.4c); the old host's own connection, which knows no other host, is reconnecting (role-changed) until the hold ends it reconnect-timed-out. An SDK may mark a rule whose scope it doesn't offer (host-authoritative, webrtc, rollback) not-applicable.",
+  "scopes": {
+    "any-connection": "Every connection an SDK makes, the global space included (contract sections 3 and 5)",
+    "friend-room": "A room with a host, guests and a roster (sections 4 and 6.1)",
+    "host-authoritative": "Friend-room games whose host runs the world (section 6)",
+    "webrtc": "Host-authoritative SDKs that use WebRTC (section 6, routing)",
+    "rollback": "Rollback games (section 7)"
+  },
+  "constants": {
+    "connectionStates": [
+      "connecting",
+      "syncing",
+      "live",
+      "reconnecting",
+      "ended"
+    ],
+    "playerStates": [
+      "connected",
+      "away",
+      "gone"
+    ],
+    "endReasons": [
+      "host-left",
+      "connection-lost",
+      "reconnect-timed-out",
+      "left",
+      "player-left"
+    ],
+    "reconnectingReasons": [
+      "host-away",
+      "own-connection",
+      "link-reset",
+      "host-restarted",
+      "role-changed",
+      "steam-link-gap",
+      "link-rebuild",
+      "roster-too-small"
+    ],
+    "reconnectingStops": [
+      "link-reset",
+      "host-restarted",
+      "steam-link-gap",
+      "role-changed",
+      "link-rebuild"
+    ],
+    "hostStaysLiveStops": [
+      "roster-too-small",
+      "authorized-peer-left",
+      "reroute"
+    ],
+    "heldIntentDropReasons": [
+      "expired",
+      "host-restarted",
+      "slot-lost"
+    ],
+    "refusalReasons": [
+      "handshake-required"
+    ],
+    "rosterStatuses": {
+      "inGame": "playing",
+      "away": "disconnected"
+    },
+    "timingsMs": {
+      "awayQuiet": 10000,
+      "overlayDelay": 1000,
+      "leftGameSettle": 3000,
+      "leftGameReloadWindow": 5000,
+      "leftGameReloadSettle": 60000,
+      "holdWeb": 65000,
+      "holdSteam": 120000,
+      "holdOther": 60000,
+      "helloAnswerMinInterval": 250,
+      "stateWorldWait": 2000,
+      "intentHold": 3000,
+      "routeLinkDeadline": 12000,
+      "pathCheck": 2000,
+      "awayLimit": 60000,
+      "peerDepartureGrace": 30000,
+      "worldAskFirst": 500
+    },
+    "limits": {
+      "intentHoldLimit": 256,
+      "stateHoldLimit": 4096,
+      "stateMoveMaxBytes": 32768,
+      "stateReplayMaxMoves": 64,
+      "stateReplayMaxBytes": 65536,
+      "defaultMaxInputPlayers": 1,
+      "worldAskLimit": 6
+    },
+    "words": {
+      "reconnecting": "Reconnecting…",
+      "playerAway": "{name}'s away",
+      "playerAwayNoName": "A player",
+      "host-left": "{name} left the game",
+      "host-leftNoName": "The host",
+      "connection-lost": "Lost the connection to the game",
+      "reconnect-timed-out": "Couldn't reconnect in time",
+      "left": "You left the game",
+      "player-left": "{name} left the game",
+      "player-leftNoName": "A player"
+    }
+  },
+  "rules": [
+    {
+      "id": "3.1",
+      "scope": "any-connection",
+      "summary": "A host is live from its session start, and stays live through stops for a guest leaving or a re-route",
+      "cases": [
+        "G20.C1"
+      ]
+    },
+    {
+      "id": "3.2",
+      "scope": "any-connection",
+      "summary": "A guest is syncing until the host's first whole world of its session arrives, then live; a part of the world, or a change to it, doesn't count; a rollback member goes straight to live",
+      "cases": [
+        "G20.C2",
+        "G23.A1",
+        "G22.D14"
+      ]
+    },
+    {
+      "id": "3.3",
+      "scope": "any-connection",
+      "summary": "A resync is reconnecting (with its cause), then syncing, then live; a rollback link rebuild is reconnecting (link-rebuild), then live",
+      "cases": [
+        "G20.C2",
+        "G20.E1",
+        "G23.A2"
+      ]
+    },
+    {
+      "id": "3.4a",
+      "scope": "any-connection",
+      "summary": "On the web, a guest whose host vanishes from the roster, or whose session stops roster-too-small, is reconnecting (host-away / roster-too-small), not ended",
+      "cases": [
+        "G20.C4"
+      ]
+    },
+    {
+      "id": "3.4b",
+      "scope": "any-connection",
+      "summary": "Off the web, the host leaving ends host-left, and a too-small roster ends connection-lost",
+      "cases": [
+        "G20.C3"
+      ]
+    },
+    {
+      "id": "3.4c",
+      "scope": "any-connection",
+      "summary": "The host role on another member's row while a session runs means the host left, on the web too: every member still in the room, the new host included, ends host-left with the old host's name (the old host is no longer a member), whichever it hears first (the roster or its session's stop); the new host is not reconnecting (role-changed). Not a move: the first roster before the host is known, or a host only missing from the roster with no one named host (host-away). Rows without a role are read through the roster's host. A rollback host who left the game (gone, rule 4.3) ends host-left on the web too",
+      "cases": [
+        "G20.H1",
+        "G20.H2",
+        "G20.H3",
+        "G20.H4",
+        "G20.H5",
+        "G22.D12",
+        "G23.A11",
+        "G23.A16"
+      ]
+    },
+    {
+      "id": "3.5",
+      "scope": "any-connection",
+      "summary": "Your own connection dropping is reconnecting (own-connection), also when the session stops meanwhile because the lobby is out of reach, and back to live once back; a lost lobby ends connection-lost; leaving ends left",
+      "cases": [
+        "G20.C6",
+        "G22.D22"
+      ]
+    },
+    {
+      "id": "3.6",
+      "scope": "any-connection",
+      "summary": "reconnecting lasts at most the hold, then ends reconnect-timed-out (holdWeb, holdSteam, holdOther)",
+      "cases": [
+        "G20.C5"
+      ]
+    },
+    {
+      "id": "3.7",
+      "scope": "any-connection",
+      "summary": "Anything else that stops a session ends the connection: connection-lost, or left when the local member stopped it",
+      "cases": [
+        "G20.C7"
+      ]
+    },
+    {
+      "id": "3.8",
+      "scope": "any-connection",
+      "summary": "ended is final, and a state is reported once per change",
+      "cases": [
+        "G20.C1",
+        "G20.C3",
+        "G20.C8"
+      ]
+    },
+    {
+      "id": "3.9",
+      "scope": "host-authoritative",
+      "summary": "An ended connection ends the driver's session, whatever ended it (the host leaving or the role moving, a hold that ran out, the world asks running out, the game's own fail or leave): at the next roster change or poll the session stops with the connection's end reason and its transport closes, and nothing runs until the game calls start. A handler that stops the session has the last word",
+      "cases": [
+        "G22.D12",
+        "G22.D18",
+        "G22.D20",
+        "G22.D21"
+      ]
+    },
+    {
+      "id": "4.1",
+      "scope": "friend-room",
+      "summary": "A disconnected row is away only after the quiet stretch, and connected again when it comes back; a shorter drop reports nothing",
+      "cases": [
+        "G20.P1"
+      ]
+    },
+    {
+      "id": "4.2",
+      "scope": "friend-room",
+      "summary": "gone when the row leaves the roster, except an away host on the web, which is away after the quiet stretch and not gone while the connection lasts",
+      "cases": [
+        "G20.P2",
+        "G20.P3"
+      ]
+    },
+    {
+      "id": "4.3",
+      "scope": "friend-room",
+      "summary": "gone when a row that has read playing reads anything but playing or disconnected for leftGameSettle; within leftGameReloadWindow of coming back from disconnected it waits leftGameReloadSettle; disconnected cancels the wait",
+      "cases": [
+        "G20.P4",
+        "G13.Q"
+      ]
+    },
+    {
+      "id": "4.4",
+      "scope": "friend-room",
+      "summary": "The local member is never reported; the starting roster is reported as nothing; a newcomer is reported connected",
+      "cases": [
+        "G20.P1",
+        "G20.P2",
+        "G20.P3"
+      ]
+    },
+    {
+      "id": "5.1",
+      "scope": "any-connection",
+      "summary": "On the web the SDK draws nothing; the states are still reported",
+      "cases": [
+        "G20.T3"
+      ]
+    },
+    {
+      "id": "5.2",
+      "scope": "any-connection",
+      "summary": "Off the web the SDK shows the words by default, over the game and while it is paused; a game can turn that off",
+      "cases": [
+        "G20.T2",
+        "G20.T3"
+      ]
+    },
+    {
+      "id": "5.3",
+      "scope": "any-connection",
+      "summary": "The words are the manifest's words: Reconnecting… for the local connection after overlayDelay, another member away, never disconnected",
+      "cases": [
+        "G20.T1",
+        "G20.T2"
+      ]
+    },
+    {
+      "id": "5.4",
+      "scope": "any-connection",
+      "summary": "One log line per change; a game can turn logging off",
+      "cases": []
+    },
+    {
+      "id": "6.reconnect.1",
+      "scope": "friend-room",
+      "summary": "One reconnect, one resync: peer-reconnected, a row back from disconnected, a row that left and came back, and your own reconnected raise one resync per return",
+      "cases": [
+        "G19.A"
+      ]
+    },
+    {
+      "id": "6.reconnect.2",
+      "scope": "host-authoritative",
+      "summary": "The host resyncs that guest with a fresh hello and the whole world, sent to that guest alone; the guest sends no gameplay until it arrives; other guests carry on; at most one answer per helloAnswerMinInterval per guest",
+      "cases": [
+        "G13.R3",
+        "G19.B",
+        "G22.D16"
+      ]
+    },
+    {
+      "id": "6.reconnect.3",
+      "scope": "host-authoritative",
+      "summary": "Every hello is answered with the whole world, never a partial one",
+      "cases": [
+        "G22.D16"
+      ]
+    },
+    {
+      "id": "6.reconnect.4",
+      "scope": "host-authoritative",
+      "summary": "A restarted guest is heard: the resync makes the host accept its reset counters",
+      "cases": [
+        "G13.R2"
+      ]
+    },
+    {
+      "id": "6.reconnect.5",
+      "scope": "host-authoritative",
+      "summary": "A guest whose host leaves stops host-left, in a two-member session too",
+      "cases": [
+        "G13.R1"
+      ]
+    },
+    {
+      "id": "6.world.1",
+      "scope": "host-authoritative",
+      "summary": "The host's driver marks the whole world. Until a guest has the world of its session's epoch, nothing else is delivered, held intents wait for it, and so do state moves, for two seconds at most; a world that arrives before its epoch's hello is kept for it, unless a change follows it",
+      "cases": [
+        "G22.D14",
+        "G13.S5"
+      ]
+    },
+    {
+      "id": "6.world.2",
+      "scope": "host-authoritative",
+      "summary": "A guest without the world asks for it worldAskLimit times, first worldAskFirst after its session starts, each wait twice the last; after one more wait the connection ends connection-lost (and the session with it, rule 3.9). A handler of that end may start a new match, which begins once the game has been told all of the end. A host whose game has no world to give says so, and its guests don't ask",
+      "cases": [
+        "G22.D15",
+        "G22.D16"
+      ]
+    },
+    {
+      "id": "6.moves.1",
+      "scope": "host-authoritative",
+      "summary": "A state move is kept until the authority confirms it, resent in order after every resync, replaced by a newer value for its key, dropped (and reported) on the listed events, within stateHoldLimit, stateMoveMaxBytes and the replay limits, from a slotted guest only",
+      "cases": [
+        "G24.S"
+      ]
+    },
+    {
+      "id": "6.moves.2",
+      "scope": "host-authoritative",
+      "summary": "The host accepts a slotted guest's moves while that guest is away, and refuses them after a link reset (handshake-required) until its new hello",
+      "cases": [
+        "G24.S12"
+      ]
+    },
+    {
+      "id": "6.intents.1",
+      "scope": "host-authoritative",
+      "summary": "A slotted guest holds intents it can't send and sends them in order after the next world it accepts; a refused send spends no sequence number",
+      "cases": [
+        "G21.H1",
+        "G21.H2",
+        "G21.H11",
+        "G21.H6"
+      ]
+    },
+    {
+      "id": "6.intents.2",
+      "scope": "host-authoritative",
+      "summary": "Intents are refused, not held, before the first session, after a host with a new epoch, and after any other stop",
+      "cases": [
+        "G21.H12",
+        "G21.H5"
+      ]
+    },
+    {
+      "id": "6.intents.3",
+      "scope": "host-authoritative",
+      "summary": "Held intents older than intentHold are dropped as expired (0 turns holding off); a full hold of intentHoldLimit refuses the next",
+      "cases": [
+        "G21.H13",
+        "G21.H14",
+        "G21.H3"
+      ]
+    },
+    {
+      "id": "6.intents.4",
+      "scope": "host-authoritative",
+      "summary": "Dropped intents are reported with the count and the reason: expired, the session's stop reason, host-restarted or slot-lost",
+      "cases": [
+        "G21.H4",
+        "G21.H5",
+        "G21.H9"
+      ]
+    },
+    {
+      "id": "6.intents.5",
+      "scope": "host-authoritative",
+      "summary": "Inputs are never held; a spectator holds nothing",
+      "cases": [
+        "G21.H7",
+        "G21.H8"
+      ]
+    },
+    {
+      "id": "6.slots.1",
+      "scope": "host-authoritative",
+      "summary": "Input slots go to the first N guests by controllerSlot, a guest with no controllerSlot first, then player id; N is the game's max input players (default limits.defaultMaxInputPlayers); the rest spectate. Only a player the roster calls a guest holds one",
+      "cases": [
+        "G13.M",
+        "G13.S1"
+      ]
+    },
+    {
+      "id": "6.slots.2",
+      "scope": "host-authoritative",
+      "summary": "With one slot, the slotted guest leaving, or no longer being a guest, stops the session; with more, it frees its slot without a stop; a host left alone stops roster-too-small unless drop-in",
+      "cases": [
+        "G13.M",
+        "G13.M8",
+        "G22.D6",
+        "G13.S1"
+      ]
+    },
+    {
+      "id": "6.slots.3",
+      "scope": "host-authoritative",
+      "summary": "A guest whose own roster no longer calls it a guest gives up its slot at once, takes none from a late hello, and once listed again asks until the host's next hello gives it one",
+      "cases": [
+        "G13.S2"
+      ]
+    },
+    {
+      "id": "6.role.1",
+      "scope": "host-authoritative",
+      "summary": "A host stays the host while the roster gives the role to no one else, and its guests go on following it while its row is in the roster; a player with no role is neither host nor guest",
+      "cases": [
+        "G13.S3",
+        "G22.D17"
+      ]
+    },
+    {
+      "id": "6.role.2",
+      "scope": "host-authoritative",
+      "summary": "When the player's role changes, the driver stops the session role-changed and starts one for the new role, its transport made for that role, with the same connection; a role that moves during the pick is picked for again; the game's own stop or start wins; once the connection has ended a new role starts nothing",
+      "cases": [
+        "G22.D17",
+        "G22.D18",
+        "G22.D19"
+      ]
+    },
+    {
+      "id": "6.routing.1",
+      "scope": "webrtc",
+      "summary": "WebRTC per guest, the lobby tunnel for a guest who can't use it or whose link isn't up routeLinkDeadline after its report",
+      "cases": [
+        "G12.F1",
+        "G12.F2",
+        "G12.F3"
+      ]
+    },
+    {
+      "id": "6.routing.2",
+      "scope": "webrtc",
+      "summary": "A route is fixed for a session; a frame on the wrong wire is dropped and reported",
+      "cases": [
+        "G12.F4"
+      ]
+    },
+    {
+      "id": "6.routing.3",
+      "scope": "webrtc",
+      "summary": "A link that is gone for good (rebuild-exhausted, connect-failed, pc-init-failed) is moved between sessions, never in place: stop, re-route, new epoch, host stays live; every guest resyncs, the moved guest when it acks its new route",
+      "cases": [
+        "G12.F6",
+        "G12.F10",
+        "G22.D4"
+      ]
+    },
+    {
+      "id": "6.routing.4",
+      "scope": "webrtc",
+      "summary": "require_datagram: a guest who can't use WebRTC is refused with a reason, and a dead link refuses instead of moving",
+      "cases": [
+        "G12.F7",
+        "G22.D5"
+      ]
+    },
+    {
+      "id": "6.routing.5",
+      "scope": "webrtc",
+      "summary": "With require_datagram, each non-UDP selected path is reported once, read every pathCheck; the state doesn't change",
+      "cases": [
+        "G20.D1",
+        "G20.D2",
+        "G20.D3",
+        "G20.D4"
+      ]
+    },
+    {
+      "id": "6.dropin.1",
+      "scope": "host-authoritative",
+      "summary": "Drop-in is the game's declaration: with more than one slot a host left alone keeps its session, epoch and world; a host's first session still needs a guest",
+      "cases": [
+        "G22.D6"
+      ]
+    },
+    {
+      "id": "6.dropin.2",
+      "scope": "host-authoritative",
+      "summary": "By default the host keeps playing while a guest is away",
+      "cases": []
+    },
+    {
+      "id": "6.dropin.3",
+      "scope": "host-authoritative",
+      "summary": "pause_on_drop: the host pauses while a slotted guest is away or its own connection is reconnecting; a guest while its own is; the SDK keeps running while paused",
+      "cases": [
+        "G22.D7"
+      ]
+    },
+    {
+      "id": "6.no-player-left",
+      "scope": "host-authoritative",
+      "summary": "A host-authoritative game never ends player-left: a guest who leaves frees their input slot, and the world runs on",
+      "cases": []
+    },
+    {
+      "id": "7.states",
+      "scope": "rollback",
+      "summary": "Rollback: the first segment is live, later segments nothing, a link rebuild reconnecting (link-rebuild) then live, a failure connection-lost (off the web host-left if the host left the roster; on the web host-away until the hold)",
+      "cases": [
+        "G23.A1",
+        "G23.A2",
+        "G23.A3",
+        "G23.A4"
+      ]
+    },
+    {
+      "id": "7.1",
+      "scope": "rollback",
+      "summary": "Rollback: recovery before the first segment is ignored, and a failure before it still ends the connection",
+      "cases": [
+        "G23.A5",
+        "G23.A6"
+      ]
+    },
+    {
+      "id": "7.2",
+      "scope": "rollback",
+      "summary": "Rollback: the stack's own failure text is kept for logs; when the SDK ended the match because a member was gone, the text says so (player-gone: <id>)",
+      "cases": [
+        "G23.A3",
+        "G23.A10"
+      ]
+    },
+    {
+      "id": "7.3",
+      "scope": "rollback",
+      "summary": "Rollback always has require_datagram, so a TCP path is reported",
+      "cases": []
+    },
+    {
+      "id": "7.4",
+      "scope": "rollback",
+      "summary": "Rollback: player states come from the lobby, as for any game",
+      "cases": [
+        "G23.A9"
+      ]
+    },
+    {
+      "id": "7.gone",
+      "scope": "rollback",
+      "summary": "Rollback: another member of the match gone (section 4) ends player-left at once, without waiting for the stack to fail, or host-left when that member was the host, on the web too",
+      "cases": [
+        "G23.A4",
+        "G23.A10",
+        "G23.A11"
+      ]
+    },
+    {
+      "id": "7.wait",
+      "scope": "rollback",
+      "summary": "Rollback: a stack failure while another member's deliberate leave is in its leftGameSettle wait waits for it: player-left (or host-left) once gone, connection-lost if the row reads playing or disconnected first; a member leaving the roster during the wait is gone (on the web an away host as rule 3.4); a reload's longer wait isn't a leave, so a reloading member ends the match connection-lost",
+      "cases": [
+        "G23.A12",
+        "G23.A13"
+      ]
+    },
+    {
+      "id": "7.5",
+      "scope": "rollback",
+      "summary": "Rollback: the members of the match are the other members at the first segment; one who arrived later, such as a spectator, can leave without ending it",
+      "cases": [
+        "G23.A14"
+      ]
+    }
+  ]
+}

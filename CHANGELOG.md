@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added `connection-conformance.json`: the rules the Godot and web SDKs follow
+  when a player drops, comes back or leaves, each marked not built in this
+  package. Nothing changes for games.
 - Added developer-wide shared metadata (decision 0092):
   `GetSharedMetadataAsync()`, `SetSharedMetadataAsync(category, key, value)`
   and `DeleteSharedMetadataAsync(category, key)`. It is one store across all
