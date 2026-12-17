@@ -1,6 +1,6 @@
 {
   "schema": "couch.connection.contract/v1",
-  "contractVersion": 4,
+  "contractVersion": 5,
   "contract": "animo-games/platform-dev docs/sdk-connection-contract.md, decision 0095, through #925 (3fde438d), the moved host role ending every member's match (#930) and which dead links are re-routed (#931, 5c543c9e), and the world mark, its asks, role changes and who may hold a slot",
   "reference": "couch-games-sdk-godot",
   "notes": "The machine-readable side of the SDK connection contract. Every SDK checks its connection-conformance.json against this file at a pinned commit. Rule ids follow the contract's sections. A rule's cases are the reference SDK's gate cases that check it (gate id, then case or group label as the gate prints it); an empty list means no case yet. Bump contractVersion whenever a rule is added, removed or changed in meaning, or a constant or word changes. reconnectingStops are the session stops that make the connection reconnecting rather than ended; link-rebuild is among them but goes straight back to live (rule 3.3). role-changed stays one: a session still stops role-changed when its own role flips. A hand-wired new host whose session reads the roster before its connection goes reconnecting (role-changed), then live as its own host session starts, then ends host-left when the connection reads the same roster (rule 3.4c); the old host's own connection, which knows no other host, is reconnecting (role-changed) until the hold ends it reconnect-timed-out. An SDK may mark a rule whose scope it doesn't offer (host-authoritative, webrtc, rollback) not-applicable.",
@@ -203,7 +203,7 @@
     {
       "id": "3.9",
       "scope": "host-authoritative",
-      "summary": "An ended connection ends the driver's session, whatever ended it (the host leaving or the role moving, a hold that ran out, the world asks running out, the game's own fail or leave): at the next roster change or poll the session stops with the connection's end reason and its transport closes, and nothing runs until the game calls start. A handler that stops the session has the last word",
+      "summary": "An ended connection ends the driver's session, whatever ended it (the host leaving or the role moving, a hold that ran out, the world asks running out, the game's own fail or leave): the session halts at once, and once every handler of ended has run the game is told it stopped with the connection's end reason; its transport closes, and nothing runs until the game calls start. A start from a handler of ended begins after that stop. A handler that stops the session has the last word",
       "cases": [
         "G22.D12",
         "G22.D18",
@@ -435,7 +435,7 @@
     {
       "id": "6.role.1",
       "scope": "host-authoritative",
-      "summary": "A host stays the host while the roster gives the role to no one else, and its guests go on following it while its row is in the roster; a player with no role is neither host nor guest",
+      "summary": "A host stays the host while the roster gives the role to no one else. A guest whose host's row is in the roster with no one named host is reconnecting (host-away): its session stops host-left and it refuses intents, keeping state moves. When the role is back on that host the guest says hello again, keeping its counters, and resyncs; when the row leaves or another player holds the role it ends host-left. A player with no role is neither host nor guest",
       "cases": [
         "G13.S3",
         "G22.D17"
