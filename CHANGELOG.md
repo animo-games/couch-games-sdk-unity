@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- WebGL builds now give `CouchGamesSdk.Session` WebRTC: the web SDK's star
+  transport and path probe, bundled unchanged into
+  `Plugins/WebGL/CouchGamesStar.jspre` (sources and build in `WebGL~/star`)
+  and reached through `CouchStarBridge`. With the default `routed` transport,
+  each guest plays over a WebRTC data channel when it can and over the lobby
+  when it can't. The Editor and other players still use the lobby only.
 - Added the connection layer, ported from the web SDK (contract version 6):
   `CouchGamesSdk.Connection` (connecting, syncing, live, reconnecting, ended,
   and every other player's connected, away or gone) and

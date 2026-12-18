@@ -11,7 +11,7 @@ namespace Animo.CouchGames.Net
         Task<KeyValuePair<bool, string>> Start();
     }
 
-    /// <summary>How the driver reaches WebRTC. Unity's WebGL player has none of its own, so none is built in yet.</summary>
+    /// <summary>How the driver reaches WebRTC. Unity's WebGL player has none of its own: a WebGL build uses <see cref="CouchStarBridge"/> over the web SDK's star in the page.</summary>
     public interface ISessionWebRtc
     {
         /// <summary>Why this player can't run a star ('' when it can).</summary>

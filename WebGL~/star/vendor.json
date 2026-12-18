@@ -1,0 +1,14 @@
+{
+  "repo": "animo-games/animo-editor",
+  "path": "packages/couch-sdk/src",
+  "commit": "b61c309da82dfe3a1520df76533175aa1accb546",
+  "note": "Copied unchanged from path at commit. To update: copy the files again from a newer commit, update commit and the hashes, then run node build.mjs and commit the bundle.",
+  "files": {
+    "webrtc.ts": "46f880ac0e00bb88b1888e0d96ab87586fc54718615bc6414961678d4d3f3054",
+    "emitter.ts": "f410608c813217632105cddfae6a581da5dd4b3bbfd5331bc803995b07a138e2",
+    "response.ts": "7d1eff757f9ad6d58b22eb7d3db615b75f6699c0f72990e5d1babf17e6933c9f",
+    "net/star-transport.ts": "fe375305ca85192c527a6633774d46359468cee618d8089c69a564e4d7fe9156",
+    "net/webrtc-probe.ts": "438bf3c083c1a09b89caf097b24c67dd9aae9671252e47d7adf98c207e639783",
+    "net/envelope.ts": "0c8c5fc7bdba0ee7ad96698e4e6eb3da1f887638964d1e6a660535fac1945c32"
+  }
+}

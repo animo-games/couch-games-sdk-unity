@@ -187,14 +187,22 @@ ends, the session stops with the same reason and the game hears `stopped`
 right after `ended`. Every signal's `On(handler)` returns the function that
 unsubscribes.
 
-The SDK's runtime object polls both every frame. Unity's WebGL player has no
-WebRTC of its own, so every guest plays over the lobby tunnel; `routed` (the
-default) settles on it too. `connection-conformance.json` says, rule by rule,
+The SDK's runtime object polls both every frame. With `routed` (the default),
+each guest plays over WebRTC when it can and over the lobby tunnel when it
+can't. Unity's WebGL player has no WebRTC of its own, so a WebGL build runs the
+web SDK's star in the page (`Plugins/WebGL/CouchGamesStar.jspre`, bundled
+unchanged from the web couch-sdk by `WebGL~/star`). In the Editor and on other
+players, every guest rides the lobby tunnel. Set `RequireDatagram` to refuse a
+guest that can't use WebRTC instead. `connection-conformance.json` says, rule by rule,
 what this package does; `Tests~/ConnectionScenarios` runs the contract's 45
-shared scenarios against `Runtime/Net` with plain .NET:
+shared scenarios against `Runtime/Net` with plain .NET, `Tests~/StarBridge`
+runs a host and a guest session over the star bridge, and `WebGL~/star` checks
+the bundled star in two Chromium pages:
 
 ```bash
 dotnet run --project "Tests~/ConnectionScenarios"
+dotnet run --project "Tests~/StarBridge"
+cd "WebGL~/star" && npm ci && node build.mjs --check && node test.mjs
 ```
 
 ## Experience files
@@ -472,8 +480,11 @@ names it can't read, generated handles, or the read limit. On a platform build w
 `SendSignal(peerId, json)`, `Disconnect()`, `RequestPeers()`, `RequestIceServers()`,
 and the `PeerExists`, `PeerJoined`, `PeerLeft`, `SignalReceived`, `PeersReceived`,
 `IceServersReceived` and `SignalingClosed` events ([guide](https://developer.couchgames.com/docs/multiplayer#connect-players-with-webrtc)).
-Unity's WebGL player has no WebRTC of its own, so the peer connection itself
-is yours: a WebRTC package, or your own JavaScript.
+Unity's WebGL player has no WebRTC of its own. `CouchGamesSdk.Session` brings
+its own peer connections in a WebGL build (see Connection and session); for
+anything else, the peer connection is yours: a WebRTC package, or your own
+JavaScript. Don't connect signaling yourself while the session runs: both use
+the platform's one signaling connection.
 
 ### Gameplay completion and the streak
 

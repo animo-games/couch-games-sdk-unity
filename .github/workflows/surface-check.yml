@@ -25,3 +25,30 @@ jobs:
           dotnet-version: "8.0.x"
       - name: The shared connection scenarios, against Runtime/Net
         run: dotnet run --project "Tests~/ConnectionScenarios" -- --scenarios=scripts/connection-scenarios.json
+
+  star-bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: The WebRTC star bridge, with a host and a guest session over it
+        run: dotnet run --project "Tests~/StarBridge"
+
+  star-bundle:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: "WebGL~/star"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - name: The committed CouchGamesStar.jspre matches its sources
+        run: node build.mjs --check
+      - run: npx playwright install --with-deps chromium
+      - name: The bundled star links two Chromium pages
+        run: node test.mjs

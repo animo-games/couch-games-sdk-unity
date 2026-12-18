@@ -410,6 +410,72 @@ mergeInto(LibraryManager.library, {
         }
     },
 
+    // The WebRTC star (CouchGamesStar.jspre, window.CouchGamesUnityStar): the
+    // web SDK's star transport, driven from C# by CouchGamesStar.cs. Strings
+    // returned here are freed by C# with CGU_Free.
+    CGU_StarUnavailable: function () {
+        var star = window.CouchGamesUnityStar;
+        var reason = star ? star.unavailable() : 'no-webrtc-implementation';
+        var size = lengthBytesUTF8(reason) + 1;
+        var buffer = _malloc(size);
+        stringToUTF8(reason, buffer, size);
+        return buffer;
+    },
+
+    CGU_StarCreate: function (rosterPtr, nowMs) {
+        var star = window.CouchGamesUnityStar;
+        return star ? star.create(UTF8ToString(rosterPtr), nowMs) : 0;
+    },
+
+    CGU_StarRoster: function (handle, rosterPtr) {
+        var star = window.CouchGamesUnityStar;
+        if (star) star.roster(handle, UTF8ToString(rosterPtr));
+    },
+
+    CGU_StarStart: function (handle) {
+        var star = window.CouchGamesUnityStar;
+        if (star) star.start(handle);
+    },
+
+    CGU_StarSend: function (handle, peerPtr, framePtr) {
+        var star = window.CouchGamesUnityStar;
+        return star && star.send(handle, UTF8ToString(peerPtr), UTF8ToString(framePtr)) ? 1 : 0;
+    },
+
+    CGU_StarConnected: function (handle) {
+        var star = window.CouchGamesUnityStar;
+        var json = star ? star.connected(handle) : '[]';
+        var size = lengthBytesUTF8(json) + 1;
+        var buffer = _malloc(size);
+        stringToUTF8(json, buffer, size);
+        return buffer;
+    },
+
+    CGU_StarPoll: function (handle, nowMs) {
+        var star = window.CouchGamesUnityStar;
+        if (star) star.poll(handle, nowMs);
+    },
+
+    CGU_StarClose: function (handle) {
+        var star = window.CouchGamesUnityStar;
+        if (star) star.close(handle);
+    },
+
+    CGU_StarProbe: function (id, timeoutMs) {
+        var star = window.CouchGamesUnityStar;
+        if (star) star.probe(id, timeoutMs);
+    },
+
+    CGU_StarDrain: function () {
+        var star = window.CouchGamesUnityStar;
+        var json = star ? star.drain() : '';
+        if (!json) return 0;
+        var size = lengthBytesUTF8(json) + 1;
+        var buffer = _malloc(size);
+        stringToUTF8(json, buffer, size);
+        return buffer;
+    },
+
     CGU_Free: function (pointer) {
         if (pointer)
             _free(pointer);
