@@ -204,6 +204,8 @@ namespace Animo.CouchGames.Net
         private bool available;
         private bool telling;
         private LobbySessionOptions queuedOptions;
+        /// <summary>The counts the last session let go of kept for its host (rule 6.restart.1), for the next one.</summary>
+        private KeyValuePair<string, Dictionary<string, long>>? carried;
         private Waiter queuedWaiter;
 
         public readonly CouchSignal<long, bool, int, string, string> Started = new CouchSignal<long, bool, int, string, string>("started");
@@ -469,6 +471,8 @@ namespace Animo.CouchGames.Net
             pick.Star = null; // the transport's from here
             var made = make();
             var current = new CouchSession(lobby, made, policy);
+            // A guest that starts again in the same room numbers on from where its last session left off.
+            current.CarryCounts(carried);
             connection.RequireDatagram = pickOptions.RequireDatagram;
             transport = made;
             kind = transportKind;
@@ -715,6 +719,7 @@ namespace Animo.CouchGames.Net
                 SetPause("");
                 current.Close();
                 current.Stop(reason);
+                carried = current.Counts();
             });
         }
 

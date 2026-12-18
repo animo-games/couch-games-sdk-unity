@@ -332,7 +332,10 @@ namespace Animo.CouchGames.Net
             localSlot = SlotSpectator;
             slotLost = false;
             authorizedPeerId = "";
-            if (reason == "host-left" && wasGuestOf != "")
+            // Rule 6.restart.1: a guest keeps its count for the host it followed, whatever stopped it, so a
+            // session that starts again under the same host (this one, or the next one the driver carries it
+            // to) numbers on from there and the host, which may never have seen the stop, takes it.
+            if (wasGuestOf != "")
             {
                 keptHostId = wasGuestOf;
                 keptOutSeq = outSeq;
@@ -352,6 +355,37 @@ namespace Animo.CouchGames.Net
             warnedReservedKind = false;
             DropHeldIntents(reason);
             if (Array.IndexOf(StateKeptStops, reason) < 0) DropStateMoves(reason);
+        }
+
+        /// <summary>
+        /// Guest: the host this session counts its messages for, and the
+        /// count of each kind, as a copy: the live one while it runs, the one
+        /// it kept since it stopped. Null for a host, or with nothing to keep.
+        /// The standard driver hands it to the next session
+        /// (<see cref="CarryCounts"/>) so a guest that restarts in the same
+        /// room never starts again at 1 (rule 6.restart.1).
+        /// </summary>
+        public KeyValuePair<string, Dictionary<string, long>>? Counts()
+        {
+            if (engaged)
+            {
+                if (isHost || hostId == "") return null;
+                return new KeyValuePair<string, Dictionary<string, long>>(hostId, new Dictionary<string, long>(outSeq));
+            }
+            if (string.IsNullOrEmpty(keptHostId) || keptOutSeq == null) return null;
+            return new KeyValuePair<string, Dictionary<string, long>>(keptHostId, new Dictionary<string, long>(keptOutSeq));
+        }
+
+        /// <summary>
+        /// Before its first evaluate: go on counting from <paramref name="counts"/>
+        /// (an earlier session's <see cref="Counts"/>) if this session follows
+        /// the same host. Does nothing once it has engaged.
+        /// </summary>
+        public void CarryCounts(KeyValuePair<string, Dictionary<string, long>>? counts)
+        {
+            if (engaged || counts == null || string.IsNullOrEmpty(counts.Value.Key)) return;
+            keptHostId = counts.Value.Key;
+            keptOutSeq = new Dictionary<string, long>(counts.Value.Value);
         }
 
         /// <summary>Guest, in a running session: says hello to the host again, which a standard host answers with its world.</summary>

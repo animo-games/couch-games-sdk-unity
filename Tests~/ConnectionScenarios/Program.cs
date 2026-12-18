@@ -25,7 +25,7 @@ internal static class Program
 {
     private const string Schema = "couch.connection.scenarios/v1";
     private static readonly string[] Actions = { "start", "stop", "fail", "roster", "wait", "frame", "snapshot", "intent", "state" };
-    private static readonly string[] Options = { "web", "routed", "maxInputPlayers", "dropIn", "provider", "onEnded" };
+    private static readonly string[] Options = { "web", "routed", "maxInputPlayers", "dropIn", "provider", "onEnded", "seqs" };
     private const int PollMs = 250;
 
     private static int Main(string[] argv)
@@ -132,6 +132,7 @@ internal static class Program
                 {
                     what = ":" + Number(body["n"]);
                 }
+                if (Flag("seqs")) what += $"#{envelope.Seq}";
                 See("sent", $"{envelope.Kind}>{to}{what}");
             });
             var connection = new CouchConnection();
