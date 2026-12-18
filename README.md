@@ -190,7 +190,7 @@ unsubscribes.
 The SDK's runtime object polls both every frame. Unity's WebGL player has no
 WebRTC of its own, so every guest plays over the lobby tunnel; `routed` (the
 default) settles on it too. `connection-conformance.json` says, rule by rule,
-what this package does; `Tests~/ConnectionScenarios` runs the contract's 43
+what this package does; `Tests~/ConnectionScenarios` runs the contract's 45
 shared scenarios against `Runtime/Net` with plain .NET:
 
 ```bash

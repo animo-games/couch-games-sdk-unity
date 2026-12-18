@@ -2,14 +2,14 @@
 
 ## Unreleased
 
-- Added the connection layer, ported from the web SDK (contract version 5):
+- Added the connection layer, ported from the web SDK (contract version 6):
   `CouchGamesSdk.Connection` (connecting, syncing, live, reconnecting, ended,
   and every other player's connected, away or gone) and
   `CouchGamesSdk.Session`, the standard host-authoritative driver over the
   lobby's `couch-net` events. They live in a new engine-free assembly,
-  `Animo.CouchGames.Net`, which runs the contract's 43 shared connection
+  `Animo.CouchGames.Net`, which runs the contract's 45 shared connection
   scenarios with plain .NET (`Tests~/ConnectionScenarios`, also in CI).
-  `connection-conformance.json` marks 28 rules built, 14 partial and the
+  `connection-conformance.json` marks 29 rules built, 14 partial and the
   WebRTC and rollback rules not applicable. Nothing changes for a game that
   doesn't call them.
 - Added developer-wide shared metadata (decision 0092):
