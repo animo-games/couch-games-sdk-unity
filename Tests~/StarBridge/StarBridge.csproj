@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The shared connection scenarios (couch-netcode-fixtures connection/scenarios.json),
+    run against Runtime/Net with no Unity: the folder ends in ~, so Unity never imports it.
+    LangVersion 9 is what Unity 2022.3 compiles, so nothing newer slips into Runtime/Net.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Runtime/Net/**/*.cs" />
+    <Compile Include="*.cs" />
+  </ItemGroup>
+</Project>

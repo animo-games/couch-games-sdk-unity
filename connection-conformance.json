@@ -338,24 +338,24 @@
       ]
     },
     "6.routing.1": {
-      "status": "not-applicable",
-      "why": "Unity's WebGL player has no WebRTC of its own, so the driver has no star: the routed transport (ported) puts every guest on the lobby tunnel."
+      "status": "partial",
+      "today": "WebGL builds run the web SDK's star (Runtime/Plugins/WebGL/CouchGamesStar.jspre, bundled unchanged from animo-editor) behind CouchStarBridge, under the ported routed transport. Tests~/StarBridge shows a guest routed onto the star and its snapshots and intents riding it, and WebGL~/star/test.mjs links two Chromium pages; no shared scenario covers routing yet, and it has not run in a real Unity WebGL build."
     },
     "6.routing.2": {
-      "status": "not-applicable",
-      "why": "Unity's WebGL player has no WebRTC of its own, so the driver has no star: the routed transport (ported) puts every guest on the lobby tunnel."
+      "status": "partial",
+      "today": "WebGL builds run the web SDK's star (Runtime/Plugins/WebGL/CouchGamesStar.jspre, bundled unchanged from animo-editor) behind CouchStarBridge, under the ported routed transport. The route handshake and wrong-wire drop are the ported routed transport's; no shared scenario or Unity test covers them yet."
     },
     "6.routing.3": {
-      "status": "not-applicable",
-      "why": "Unity's WebGL player has no WebRTC of its own, so the driver has no star: the routed transport (ported) puts every guest on the lobby tunnel."
+      "status": "partial",
+      "today": "WebGL builds run the web SDK's star (Runtime/Plugins/WebGL/CouchGamesStar.jspre, bundled unchanged from animo-editor) behind CouchStarBridge, under the ported routed transport. Moving a dead link between sessions is the ported driver's; no shared scenario or Unity test covers it yet."
     },
     "6.routing.4": {
-      "status": "not-applicable",
-      "why": "Unity's WebGL player has no WebRTC of its own, so the driver has no star: the routed transport (ported) puts every guest on the lobby tunnel."
+      "status": "partial",
+      "today": "WebGL builds run the web SDK's star (Runtime/Plugins/WebGL/CouchGamesStar.jspre, bundled unchanged from animo-editor) behind CouchStarBridge, under the ported routed transport. RequireDatagram is ported (refuse when the star is unavailable or the probe fails); no shared scenario or Unity test covers it yet."
     },
     "6.routing.5": {
-      "status": "not-applicable",
-      "why": "Unity's WebGL player has no WebRTC of its own, so the driver has no star: the routed transport (ported) puts every guest on the lobby tunnel."
+      "status": "not-built",
+      "today": "Not wired: the star's selected-path reads (CouchWebRTC connection paths) are not passed to the C# connection, which has no pathCheck yet."
     },
     "6.dropin.1": {
       "status": "built",

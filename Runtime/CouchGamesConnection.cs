@@ -21,8 +21,16 @@ namespace Animo.CouchGames
         private static bool _bound;
 
         internal static readonly CouchConnection Connection = new CouchConnection();
-        internal static CouchLobbySession Session => _session ??= new CouchLobbySession(NetLobby, Connection);
+        internal static CouchLobbySession Session => _session ??= new CouchLobbySession(NetLobby, Connection, Star);
         private static CouchLobbySession _session;
+
+        /// <summary>WebRTC for the session: the web SDK's star in a WebGL build, none elsewhere (every guest rides the lobby).</summary>
+        private static readonly CouchStarBridge Star =
+#if UNITY_WEBGL && !UNITY_EDITOR
+            new CouchStarBridge(new CouchGamesWebGlStar());
+#else
+            null;
+#endif
 
         private static CouchGamesNetLobby NetLobby => _lobby ??= new CouchGamesNetLobby(CouchGamesSdk.Lobby);
 
@@ -48,6 +56,8 @@ namespace Animo.CouchGames
                 // On couchgames.com the platform draws the reconnecting, away and left notices itself.
                 Connection.Bind(NetLobby, platformUi: !CouchGamesSdk.IsMock);
             }
+            // The star's news first, so the session's poll sees it this frame.
+            Star?.Drain();
             Session.Poll(now);
             Connection.Poll(now);
         }

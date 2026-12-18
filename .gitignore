@@ -22,3 +22,4 @@ sysinfo.txt
 Tests~/**/bin/
 Tests~/**/obj/
 !Tests~/**/*.csproj
+WebGL~/**/node_modules/
