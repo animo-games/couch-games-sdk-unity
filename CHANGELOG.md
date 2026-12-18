@@ -2,9 +2,16 @@
 
 ## Unreleased
 
-- Added `connection-conformance.json`: the rules the Godot and web SDKs follow
-  when a player drops, comes back or leaves, each marked not built in this
-  package. Nothing changes for games.
+- Added the connection layer, ported from the web SDK (contract version 5):
+  `CouchGamesSdk.Connection` (connecting, syncing, live, reconnecting, ended,
+  and every other player's connected, away or gone) and
+  `CouchGamesSdk.Session`, the standard host-authoritative driver over the
+  lobby's `couch-net` events. They live in a new engine-free assembly,
+  `Animo.CouchGames.Net`, which runs the contract's 43 shared connection
+  scenarios with plain .NET (`Tests~/ConnectionScenarios`, also in CI).
+  `connection-conformance.json` marks 28 rules built, 14 partial and the
+  WebRTC and rollback rules not applicable. Nothing changes for a game that
+  doesn't call them.
 - Added developer-wide shared metadata (decision 0092):
   `GetSharedMetadataAsync()`, `SetSharedMetadataAsync(category, key, value)`
   and `DeleteSharedMetadataAsync(category, key)`. It is one store across all

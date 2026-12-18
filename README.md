@@ -146,6 +146,57 @@ the roster and local seat, and `CouchGamesSdk.LocalPlayer` is this player.
 Delivery rules are in the [lobby guide](https://developer.couchgames.com/docs/multiplayer#talk-through-the-lobby), and what to do after a dropped connection in
 [Recover from dropped connections](https://developer.couchgames.com/docs/multiplayer#recover-from-dropped-connections).
 
+## Connection and session
+
+`CouchGamesSdk.Connection` is the one connection state every Couch SDK
+reports, and `CouchGamesSdk.Session` is the standard driver for
+host-authoritative games over the lobby's events. Both live in the engine-free
+`Animo.CouchGames.Net` assembly and follow the shared
+[connection contract](https://developer.couchgames.com/docs/multiplayer#recover-from-dropped-connections),
+the same as the Godot and web SDKs.
+
+```csharp
+using System.Collections.Generic;
+using Animo.CouchGames;
+using Animo.CouchGames.Net;
+
+await CouchGamesSdk.InitializeAsync();
+
+CouchGamesSdk.Connection.StateChanged.On((state, reason) =>
+    Debug.Log($"connection {state} {reason}"));   // connecting, syncing, live, reconnecting, ended
+
+var session = CouchGamesSdk.Session;
+session.SnapshotReceived.On(world => ApplyWorld(world));            // guest: the host's world
+session.IntentReceived.On((move, from) => TryMove(move, from));      // host: a guest's intent
+session.Start(new LobbySessionOptions
+{
+    Transport = CouchLobbySession.TransportLobby,
+    Snapshot = () => new Dictionary<string, object> { ["board"] = BoardJson() },
+});
+
+session.SendIntent(new Dictionary<string, object> { ["cell"] = 4.0 });
+```
+
+A body is JSON as `CouchJson` reads it: a `Dictionary<string, object>` of
+strings, doubles, bools, lists and dictionaries. The host's `Snapshot` is its
+whole world, sent when its session starts and to every guest that says hello,
+so a guest that comes back is resynced. A guest stays `syncing`, and is told
+no snapshot, until a world of its session arrives, asking for it six times
+over 63.5 s before the connection ends `connection-lost`. When the connection
+ends, the session stops with the same reason and the game hears `stopped`
+right after `ended`. Every signal's `On(handler)` returns the function that
+unsubscribes.
+
+The SDK's runtime object polls both every frame. Unity's WebGL player has no
+WebRTC of its own, so every guest plays over the lobby tunnel; `routed` (the
+default) settles on it too. `connection-conformance.json` says, rule by rule,
+what this package does; `Tests~/ConnectionScenarios` runs the contract's 43
+shared scenarios against `Runtime/Net` with plain .NET:
+
+```bash
+dotnet run --project "Tests~/ConnectionScenarios"
+```
+
 ## Experience files
 
 `CouchGamesSdk.Experience` reads the current experience's files by basename

@@ -15,3 +15,13 @@ jobs:
           python-version: "3.12"
       - run: python3 scripts/check_surface.py
       - run: python3 scripts/check_connection_conformance.py
+
+  connection-scenarios:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: The shared connection scenarios, against Runtime/Net
+        run: dotnet run --project "Tests~/ConnectionScenarios" -- --scenarios=scripts/connection-scenarios.json

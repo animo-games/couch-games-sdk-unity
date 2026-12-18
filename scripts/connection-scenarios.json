@@ -1,0 +1,861 @@
+{
+  "schema": "couch.connection.scenarios/v1",
+  "contractVersion": 5,
+  "notes": "The connection contract as an SDK's standard driver shows it, one player's side at a time. Every SDK that builds a host-authoritative driver runs this file, with no list of exceptions; the other players are scripted. See README.md, 'Connection scenarios'.",
+  "scenarios": [
+    {
+      "id": "world-marked",
+      "title": "a guest is syncing until the marked world; a change before it isn't delivered",
+      "rules": ["3.2", "6.world.1"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "update", "body": {"n": 7}}}, "expect": [], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 2, "body": {"couch": "world", "body": {"n": 5}}}, "expect": ["state live", "snapshots 5"], "is": "live"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 3, "body": {"couch": "update", "body": {"n": 8}}}, "expect": ["snapshots 8"], "is": "live"}
+      ]
+    },
+    {
+      "id": "world-first",
+      "title": "a world that beats its hello is kept for it, the latest one",
+      "rules": ["6.world.1"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 5}}}, "expect": [], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 2, "body": {"couch": "world", "body": {"n": 6}}}, "expect": [], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1", "state live", "snapshots 6"], "is": "live"}
+      ]
+    },
+    {
+      "id": "world-first-then-change",
+      "title": "a change after an early world voids it, and the guest asks",
+      "rules": ["6.world.1", "6.world.2"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 5}}}, "expect": [], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 2, "body": {"couch": "update", "body": {"n": 6}}}, "expect": [], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"wait": 500, "expect": ["sent hello>host"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 3, "body": {"couch": "world", "body": {"n": 7}}}, "expect": ["state live", "snapshots 7"], "is": "live"}
+      ]
+    },
+    {
+      "id": "world-of-another-epoch",
+      "title": "another epoch's early world isn't this session's",
+      "rules": ["6.world.1"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 5}}}, "expect": [], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000124, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000124, "seq": 1, "body": {"couch": "world", "body": {"n": 6}}}, "expect": ["state live", "snapshots 6"], "is": "live"}
+      ]
+    },
+    {
+      "id": "world-asks",
+      "title": "a guest without the world asks six times, then the connection ends and the session stops",
+      "rules": ["6.world.2", "3.9"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"wait": 250, "expect": [], "is": "syncing"},
+        {"wait": 250, "expect": ["sent hello>host"], "is": "syncing"},
+        {"wait": 750, "expect": [], "is": "syncing"},
+        {"wait": 250, "expect": ["sent hello>host"], "is": "syncing"},
+        {"wait": 1750, "expect": [], "is": "syncing"},
+        {"wait": 250, "expect": ["sent hello>host"], "is": "syncing"},
+        {"wait": 3750, "expect": [], "is": "syncing"},
+        {"wait": 250, "expect": ["sent hello>host"], "is": "syncing"},
+        {"wait": 7750, "expect": [], "is": "syncing"},
+        {"wait": 250, "expect": ["sent hello>host"], "is": "syncing"},
+        {"wait": 15750, "expect": [], "is": "syncing"},
+        {"wait": 250, "expect": ["sent hello>host"], "is": "syncing"},
+        {"wait": 31750, "expect": [], "is": "syncing"},
+        {"wait": 250, "expect": ["state ended:connection-lost", "session stopped:connection-lost"], "is": "ended"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 5}}}, "expect": [], "is": "ended"},
+        {"wait": 5000, "expect": [], "is": "ended"}
+      ]
+    },
+    {
+      "id": "world-asks-spectator",
+      "title": "a spectator that missed the world ends the same way",
+      "rules": ["6.world.2"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": -1, "g2": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:-1"], "is": "syncing"},
+        {"wait": 63250, "expect": ["sent hello>host", "sent hello>host", "sent hello>host", "sent hello>host", "sent hello>host", "sent hello>host"], "is": "syncing"},
+        {"wait": 250, "expect": ["state ended:connection-lost", "session stopped:connection-lost"], "is": "ended"}
+      ]
+    },
+    {
+      "id": "world-asks-then-restart",
+      "title": "a match the game starts from the handler of that end is kept",
+      "rules": ["6.world.2", "3.8"],
+      "me": "g1",
+      "options": {"onEnded": "restart"},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"wait": 63500, "expect": ["sent hello>host", "sent hello>host", "sent hello>host", "sent hello>host", "sent hello>host", "sent hello>host", "state ended:connection-lost", "session stopped:connection-lost", "sent hello>host"], "is": "connecting"},
+        {"wait": 500, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000128, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000128, "seq": 1, "body": {"couch": "world", "body": {"n": 6}}}, "expect": ["state live", "snapshots 6"], "is": "live"}
+      ]
+    },
+    {
+      "id": "no-world-to-give",
+      "title": "a host with no world to give says so: its guest stops asking and waits",
+      "rules": ["6.world.2"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "none"}}, "expect": [], "is": "syncing"},
+        {"wait": 70000, "expect": [], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 2, "body": {"couch": "world", "body": {"n": 3}}}, "expect": ["state live", "snapshots 3"], "is": "live"}
+      ]
+    },
+    {
+      "id": "link-reset",
+      "title": "a link reset is reconnecting, syncing, live; held intents and state moves go after the world, not after a change",
+      "rules": ["3.3", "6.intents.1", "6.moves.1", "6.world.1"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"intent": 1, "expect": ["sent intent>host:1"], "is": "live"},
+        {"state": "cell", "expect": ["sent state>host"], "is": "live"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 2, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H", "reconnect": true}}, "expect": ["state reconnecting:link-reset", "session stopped:link-reset", "sent hello>host", "state syncing", "session started:guest:1"], "is": "syncing"},
+        {"intent": 2, "expect": [], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 2, "body": {"couch": "update", "body": {"n": 9}}}, "expect": [], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 3, "body": {"couch": "world", "body": {"n": 2}}}, "expect": ["state live", "snapshots 2", "sent intent>host:2", "replayed cell", "sent state>host"], "is": "live"}
+      ]
+    },
+    {
+      "id": "intents-expire",
+      "title": "held intents older than the hold are dropped and reported",
+      "rules": ["6.intents.3", "6.intents.4"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 2, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H", "reconnect": true}}, "expect": ["state reconnecting:link-reset", "session stopped:link-reset", "sent hello>host", "state syncing", "session started:guest:1"], "is": "syncing"},
+        {"intent": 1, "expect": [], "is": "syncing"},
+        {"wait": 3250, "expect": ["sent hello>host", "sent hello>host", "dropped intents:1:expired"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 2, "body": {"couch": "world", "body": {"n": 2}}}, "expect": ["state live", "snapshots 2"], "is": "live"}
+      ]
+    },
+    {
+      "id": "host-restarted",
+      "title": "a host with a new epoch is a resync",
+      "rules": ["3.3"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000132, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state reconnecting:host-restarted", "session stopped:host-restarted", "state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000132, "seq": 1, "body": {"couch": "world", "body": {"n": 2}}}, "expect": ["state live", "snapshots 2"], "is": "live"}
+      ]
+    },
+    {
+      "id": "host-answers-one",
+      "title": "a host answers a hello with the world for that guest alone; what its game sends beside is a change",
+      "rules": ["6.reconnect.2", "6.reconnect.3", "6.world.1", "3.1"],
+      "me": "h",
+      "options": {"maxInputPlayers": 2},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1", "slots joined:g1:1", "slots joined:g2:2"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"frame": {"from": "g1", "kind": "hello", "epoch": 0, "seq": 1, "body": {"role": "guest", "name": "G1"}}, "expect": ["sent hello>g1", "sent snapshot>g1:world:1"], "is": "live"},
+        {"snapshot": 4, "expect": ["sent snapshot>all:update:4"], "is": "live"}
+      ]
+    },
+    {
+      "id": "host-has-no-world",
+      "title": "a host whose game has no world to give says so; then each send is the world",
+      "rules": ["6.world.2"],
+      "me": "h",
+      "options": {"provider": false},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:none"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"frame": {"from": "g1", "kind": "hello", "epoch": 0, "seq": 1, "body": {"role": "guest", "name": "G1"}}, "expect": ["sent hello>g1", "sent snapshot>g1:none"], "is": "live"},
+        {"snapshot": 4, "expect": ["sent snapshot>all:world:4"], "is": "live"}
+      ]
+    },
+    {
+      "id": "host-guest-loses-role",
+      "title": "one slot: a guest the roster no longer calls one stops the session, and the host stays live",
+      "rules": ["6.slots.1", "6.slots.2", "6.role.1", "3.1"],
+      "me": "h",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "", "controllerSlot": 1, "status": "playing"}], "expect": ["session stopped:authorized-peer-left"], "is": "live"},
+        {"wait": 500, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["sent hello>all", "session started:host:0", "sent snapshot>all:world:1"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"}
+      ]
+    },
+    {
+      "id": "host-slot-freed",
+      "title": "more slots: that guest's slot is freed without a stop, and given back when it is a guest again",
+      "rules": ["6.slots.1", "6.slots.2"],
+      "me": "h",
+      "options": {"maxInputPlayers": 2},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1", "slots joined:g1:1", "slots joined:g2:2"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": ["slots left:g1:1", "sent hello>all"], "is": "live"},
+        {"wait": 500, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": ["slots joined:g1:1", "sent hello>all"], "is": "live"}
+      ]
+    },
+    {
+      "id": "guest-loses-slot",
+      "title": "a guest gives up its slot when its own roster drops it, and asks once it is listed again",
+      "rules": ["6.slots.3"],
+      "me": "g1",
+      "options": {"maxInputPlayers": 2},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "", "controllerSlot": 1, "status": "playing"}], "expect": ["slots mine:-1"], "is": "live"},
+        {"intent": 1, "expect": ["refused intent:1"], "is": "live"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 2, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": [], "is": "live"},
+        {"wait": 1000, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": [], "is": "live"},
+        {"intent": 2, "expect": ["refused intent:2"], "is": "live"},
+        {"wait": 500, "expect": ["sent hello>host"], "is": "live"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 3, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["slots mine:1"], "is": "live"},
+        {"intent": 3, "expect": ["sent intent>host:3"], "is": "live"}
+      ]
+    },
+    {
+      "id": "host-role-to-nobody",
+      "title": "a host whose role is given to nobody stays the host, and hosts the next guest",
+      "rules": ["6.role.1", "3.1"],
+      "me": "h",
+      "options": {"routed": true},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": [], "is": "connecting"},
+        {"wait": 6000, "expect": ["state live", "session started:host:0"], "is": "live"},
+        {"roster": [{"userId": "h", "role": "", "controllerSlot": 0, "status": "playing"}], "expect": ["players g1:gone", "session stopped:authorized-peer-left"], "is": "live"},
+        {"wait": 1000, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": ["players g2:connected", "session started:host:0"], "is": "live"},
+        {"wait": 6000, "expect": [], "is": "live"}
+      ]
+    },
+    {
+      "id": "guest-host-role-to-nobody",
+      "title": "a guest whose host role is given to nobody is reconnecting (host-away) until the role is back, then resyncs",
+      "rules": ["6.role.1"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"roster": [{"userId": "h", "role": "", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["state reconnecting:host-away", "session stopped:host-left"], "is": "reconnecting"},
+        {"wait": 1000, "expect": [], "is": "reconnecting"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 2, "body": {"couch": "update", "body": {"n": 2}}}, "expect": [], "is": "reconnecting"},
+        {"intent": 1, "expect": ["refused intent:1"], "is": "reconnecting"},
+        {"state": "cell", "expect": [], "is": "reconnecting"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["sent hello>host"], "is": "reconnecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 4, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H", "reconnect": true}}, "expect": ["sent hello>host", "state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 5, "body": {"couch": "world", "body": {"n": 4}}}, "expect": ["state live", "snapshots 4", "replayed cell", "sent state>host"], "is": "live"},
+        {"intent": 3, "expect": ["sent intent>host:3"], "is": "live"}
+      ]
+    },
+    {
+      "id": "guest-host-role-to-nobody-web",
+      "title": "on the web too",
+      "rules": ["6.role.1"],
+      "me": "g1",
+      "options": {"web": true},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"roster": [{"userId": "h", "role": "", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["state reconnecting:host-away", "session stopped:host-left"], "is": "reconnecting"},
+        {"wait": 1000, "expect": [], "is": "reconnecting"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 2, "body": {"couch": "update", "body": {"n": 2}}}, "expect": [], "is": "reconnecting"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["sent hello>host"], "is": "reconnecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 4, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H", "reconnect": true}}, "expect": ["sent hello>host", "state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 5, "body": {"couch": "world", "body": {"n": 4}}}, "expect": ["state live", "snapshots 4"], "is": "live"},
+        {"intent": 3, "expect": ["sent intent>host:3"], "is": "live"}
+      ]
+    },
+    {
+      "id": "guest-host-without-role-leaves",
+      "title": "until that host's row leaves",
+      "rules": ["6.role.1", "3.4b"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"roster": [{"userId": "h", "role": "", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["state reconnecting:host-away", "session stopped:host-left"], "is": "reconnecting"},
+        {"wait": 1000, "expect": [], "is": "reconnecting"},
+        {"roster": [{"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["players h:gone", "state ended:host-left"], "is": "ended"},
+        {"wait": 500, "expect": [], "is": "ended"}
+      ]
+    },
+    {
+      "id": "guest-host-without-role-replaced",
+      "title": "or another player holds the role",
+      "rules": ["6.role.1", "3.4c"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"roster": [{"userId": "h", "role": "", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": ["state reconnecting:host-away", "session stopped:host-left"], "is": "reconnecting"},
+        {"wait": 1000, "expect": [], "is": "reconnecting"},
+        {"roster": [{"userId": "h", "role": "", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "host", "controllerSlot": 2, "status": "playing"}], "expect": ["state ended:host-left"], "is": "ended"},
+        {"wait": 500, "expect": [], "is": "ended"}
+      ]
+    },
+    {
+      "id": "solo-becomes-host",
+      "title": "a solo player with no role becomes the host, on the same connection",
+      "rules": ["6.role.1", "6.role.2"],
+      "me": "h",
+      "options": {"routed": true},
+      "roster": [
+        {"userId": "h", "role": "", "controllerSlot": 0, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": [], "is": "connecting"},
+        {"wait": 1000, "expect": [], "is": "connecting"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["players g1:connected"], "is": "connecting"},
+        {"wait": 6000, "expect": ["state live", "session started:host:0"], "is": "live"}
+      ]
+    },
+    {
+      "id": "ended-then-new-role",
+      "title": "once the connection has ended a new role starts nothing, until the game starts",
+      "rules": ["6.role.2", "3.8"],
+      "me": "g1",
+      "options": {"routed": true},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": [], "is": "connecting"},
+        {"wait": 6000, "expect": [], "is": "connecting"},
+        {"fail": true, "expect": ["state ended:connection-lost", "session stopped:connection-lost"], "is": "ended"},
+        {"roster": [{"userId": "g1", "role": "host", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": ["players h:gone"], "is": "ended"},
+        {"wait": 6000, "expect": [], "is": "ended"},
+        {"start": true, "expect": [], "is": "connecting"},
+        {"wait": 6000, "expect": ["state live", "session started:host:0"], "is": "live"}
+      ]
+    },
+    {
+      "id": "host-role-moves",
+      "title": "the host role moving to another member ends the match host-left",
+      "rules": ["3.4c"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"roster": [{"userId": "g1", "role": "host", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": ["players h:gone", "state ended:host-left", "session stopped:host-left"], "is": "ended"},
+        {"wait": 6000, "expect": [], "is": "ended"}
+      ]
+    },
+    {
+      "id": "host-role-moves-web",
+      "title": "on the web too",
+      "rules": ["3.4c"],
+      "me": "g1",
+      "options": {"web": true},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"roster": [{"userId": "g1", "role": "host", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": ["players h:gone", "state ended:host-left", "session stopped:host-left"], "is": "ended"},
+        {"wait": 6000, "expect": [], "is": "ended"}
+      ]
+    },
+    {
+      "id": "host-away-web",
+      "title": "on the web a host missing from the roster is away, and back",
+      "rules": ["3.4a", "4.2"],
+      "me": "g1",
+      "options": {"web": true},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"roster": [{"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["state reconnecting:host-away", "session stopped:host-left"], "is": "reconnecting"},
+        {"wait": 9750, "expect": [], "is": "reconnecting"},
+        {"wait": 250, "expect": ["players h:away"], "is": "reconnecting"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["players h:connected", "sent hello>host"], "is": "reconnecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 2, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H", "reconnect": true}}, "expect": ["sent hello>host", "state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 2, "body": {"couch": "world", "body": {"n": 2}}}, "expect": ["state live", "snapshots 2"], "is": "live"}
+      ]
+    },
+    {
+      "id": "host-away-too-long-web",
+      "title": "reconnecting lasts at most the hold",
+      "rules": ["3.6"],
+      "me": "g1",
+      "options": {"web": true},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"roster": [{"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["state reconnecting:host-away", "session stopped:host-left"], "is": "reconnecting"},
+        {"wait": 64750, "expect": ["players h:away"], "is": "reconnecting"},
+        {"wait": 250, "expect": ["state ended:reconnect-timed-out"], "is": "ended"}
+      ]
+    },
+    {
+      "id": "host-left",
+      "title": "off the web the host leaving the roster ends host-left",
+      "rules": ["3.4b"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"roster": [{"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["players h:gone", "state ended:host-left", "session stopped:host-left"], "is": "ended"}
+      ]
+    },
+    {
+      "id": "player-away",
+      "title": "away after the quiet stretch, connected when back, gone when the row leaves",
+      "rules": ["4.1", "4.2", "4.4"],
+      "me": "h",
+      "options": {"maxInputPlayers": 2},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1", "slots joined:g1:1", "slots joined:g2:2"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "disconnected"}], "expect": [], "is": "live"},
+        {"wait": 9750, "expect": [], "is": "live"},
+        {"wait": 250, "expect": ["players g2:away"], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": ["players g2:connected"], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["players g2:gone", "slots left:g2:2", "sent hello>all"], "is": "live"}
+      ]
+    },
+    {
+      "id": "player-away-briefly",
+      "title": "a drop shorter than the quiet stretch reports nothing",
+      "rules": ["4.1"],
+      "me": "h",
+      "options": {"maxInputPlayers": 2},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1", "slots joined:g1:1", "slots joined:g2:2"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "disconnected"}], "expect": [], "is": "live"},
+        {"wait": 9000, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": [], "is": "live"},
+        {"wait": 500, "expect": ["sent hello>g2"], "is": "live"},
+        {"frame": {"from": "g2", "kind": "hello", "epoch": 0, "seq": 1, "body": {"role": "guest", "name": "G2"}}, "expect": ["sent hello>g2", "sent snapshot>g2:world:1"], "is": "live"},
+        {"wait": 2000, "expect": [], "is": "live"}
+      ]
+    },
+    {
+      "id": "player-left-game",
+      "title": "a player who leaves the game and stays in the room is gone after the settle",
+      "rules": ["4.3"],
+      "me": "h",
+      "options": {"maxInputPlayers": 2},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1", "slots joined:g1:1", "slots joined:g2:2"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "lobby"}], "expect": [], "is": "live"},
+        {"wait": 2750, "expect": [], "is": "live"},
+        {"wait": 250, "expect": ["slots left:g2:2", "sent hello>all", "players g2:gone"], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": ["players g2:connected", "slots joined:g2:2", "sent hello>all"], "is": "live"}
+      ]
+    },
+    {
+      "id": "player-reloads",
+      "title": "a reload waits for the away limit instead",
+      "rules": ["4.3"],
+      "me": "h",
+      "options": {"maxInputPlayers": 2},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1", "slots joined:g1:1", "slots joined:g2:2"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "disconnected"}], "expect": [], "is": "live"},
+        {"wait": 1000, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": [], "is": "live"},
+        {"wait": 500, "expect": ["sent hello>g2"], "is": "live"},
+        {"frame": {"from": "g2", "kind": "hello", "epoch": 0, "seq": 1, "body": {"role": "guest", "name": "G2"}}, "expect": ["sent hello>g2", "sent snapshot>g2:world:1"], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "lobby"}], "expect": [], "is": "live"},
+        {"wait": 59750, "expect": [], "is": "live"},
+        {"wait": 250, "expect": ["slots left:g2:2", "sent hello>all", "players g2:gone"], "is": "live"}
+      ]
+    },
+    {
+      "id": "world-first-then-none",
+      "title": "a host with no world to give says so after its game's own: the world is kept",
+      "rules": ["6.world.1", "6.world.2"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 5}}}, "expect": [], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 2, "body": {"couch": "none"}}, "expect": [], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1", "state live", "snapshots 5"], "is": "live"}
+      ]
+    },
+    {
+      "id": "world-first-then-state",
+      "title": "after a world that beat its hello, a state move goes out at once",
+      "rules": ["6.world.1", "6.moves.1"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 5}}}, "expect": [], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1", "state live", "snapshots 5"], "is": "live"},
+        {"state": "cell", "expect": ["sent state>host"], "is": "live"}
+      ]
+    },
+    {
+      "id": "spectator-link-reset",
+      "title": "one slot: a spectator whose link was reset is asked for a hello and gets the world",
+      "rules": ["6.reconnect.2", "6.world.2"],
+      "me": "h",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "disconnected"}], "expect": [], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": [], "is": "live"},
+        {"wait": 500, "expect": ["sent hello>g2"], "is": "live"},
+        {"frame": {"from": "g2", "kind": "hello", "epoch": 0, "seq": 1, "body": {"role": "guest", "name": "G2"}}, "expect": ["sent hello>g2", "sent snapshot>g2:world:1"], "is": "live"},
+        {"wait": 2000, "expect": [], "is": "live"}
+      ]
+    },
+    {
+      "id": "game-ends-connection",
+      "title": "the game ending the connection itself stops the session with the same reason, and a new role starts nothing",
+      "rules": ["3.9", "6.role.2"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"fail": true, "expect": ["state ended:connection-lost", "session stopped:connection-lost"], "is": "ended"},
+        {"wait": 250, "expect": [], "is": "ended"},
+        {"roster": [{"userId": "h", "role": "", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "host", "controllerSlot": 1, "status": "playing"}, {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}], "expect": [], "is": "ended"},
+        {"wait": 1000, "expect": [], "is": "ended"},
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"}
+      ]
+    },
+    {
+      "id": "game-ends-connection-then-restart",
+      "title": "a match the game starts from the handler of that end is kept, and begins after the whole end",
+      "rules": ["3.8", "3.9"],
+      "me": "g1",
+      "options": {"onEnded": "restart"},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"fail": true, "expect": ["state ended:connection-lost", "session stopped:connection-lost", "sent hello>host"], "is": "connecting"},
+        {"wait": 250, "expect": [], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000128, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000128, "seq": 1, "body": {"couch": "world", "body": {"n": 6}}}, "expect": ["state live", "snapshots 6"], "is": "live"}
+      ]
+    },
+    {
+      "id": "host-ends-connection",
+      "title": "at a host too, whose guests hear nothing more from it",
+      "rules": ["3.9"],
+      "me": "h",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"fail": true, "expect": ["state ended:connection-lost", "session stopped:connection-lost"], "is": "ended"},
+        {"wait": 250, "expect": [], "is": "ended"},
+        {"frame": {"from": "g1", "kind": "hello", "epoch": 0, "seq": 1, "body": {"role": "guest", "name": "G1"}}, "expect": [], "is": "ended"},
+        {"snapshot": 4, "expect": [], "is": "ended"},
+        {"wait": 1000, "expect": [], "is": "ended"}
+      ]
+    },
+    {
+      "id": "stop-then-restart",
+      "title": "a match the game starts from the handler of its own stop is kept",
+      "rules": ["3.7", "3.8"],
+      "me": "g1",
+      "options": {"onEnded": "restart"},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"stop": true, "expect": ["state ended:left", "session stopped:stopped", "sent hello>host"], "is": "connecting"},
+        {"wait": 500, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000128, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000128, "seq": 1, "body": {"couch": "world", "body": {"n": 6}}}, "expect": ["state live", "snapshots 6"], "is": "live"}
+      ]
+    },
+    {
+      "id": "host-stop-then-restart",
+      "title": "a host that starts again from the handler of its own stop hears all of that stop first",
+      "rules": ["3.7", "3.8"],
+      "me": "h",
+      "options": {"onEnded": "restart"},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"stop": true, "expect": ["state ended:left", "session stopped:stopped", "sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1"], "is": "live"},
+        {"wait": 500, "expect": [], "is": "live"}
+      ]
+    },
+    {
+      "id": "host-restart-with-slots",
+      "title": "more slots: the same, with the players of the new match after its start",
+      "rules": ["3.7", "3.8", "6.slots.1"],
+      "me": "h",
+      "options": {"maxInputPlayers": 2, "onEnded": "restart"},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"},
+        {"userId": "g2", "role": "guest", "controllerSlot": 2, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1", "slots joined:g1:1", "slots joined:g2:2"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"stop": true, "expect": ["state ended:left", "session stopped:stopped", "sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1", "slots joined:g1:1", "slots joined:g2:2"], "is": "live"},
+        {"wait": 500, "expect": [], "is": "live"}
+      ]
+    },
+    {
+      "id": "drop-in",
+      "title": "a drop-in host left alone keeps its session",
+      "rules": ["6.dropin.1"],
+      "me": "h",
+      "options": {"maxInputPlayers": 2, "dropIn": true},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>all", "state live", "session started:host:0", "sent snapshot>all:world:1", "slots joined:g1:1"], "is": "live"},
+        {"wait": 250, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}], "expect": ["players g1:gone", "slots left:g1:1", "sent hello>all"], "is": "live"},
+        {"wait": 1000, "expect": [], "is": "live"},
+        {"roster": [{"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"}, {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}], "expect": ["players g1:connected", "slots joined:g1:1", "sent hello>all"], "is": "live"}
+      ]
+    },
+    {
+      "id": "leave",
+      "title": "the game stopping is left, and drops what was not confirmed",
+      "rules": ["3.7", "6.moves.1"],
+      "me": "g1",
+      "options": {},
+      "roster": [
+        {"userId": "h", "role": "host", "controllerSlot": 0, "status": "playing"},
+        {"userId": "g1", "role": "guest", "controllerSlot": 1, "status": "playing"}
+      ],
+      "steps": [
+        {"start": true, "expect": ["sent hello>host"], "is": "connecting"},
+        {"frame": {"from": "h", "kind": "hello", "epoch": 1750000000123, "seq": 1, "body": {"role": "host", "slots": {"h": 0, "g1": 1}, "authorizedGuest": "g1", "name": "H"}}, "expect": ["state syncing", "session started:guest:1"], "is": "syncing"},
+        {"frame": {"from": "h", "kind": "snapshot", "epoch": 1750000000123, "seq": 1, "body": {"couch": "world", "body": {"n": 1}}}, "expect": ["state live", "snapshots 1"], "is": "live"},
+        {"state": "cell", "expect": ["sent state>host"], "is": "live"},
+        {"stop": true, "expect": ["state ended:left", "dropped moves:1:stopped", "session stopped:stopped"], "is": "ended"},
+        {"wait": 1000, "expect": [], "is": "ended"}
+      ]
+    }
+  ]
+}

@@ -22,6 +22,22 @@ namespace Animo.CouchGames
         public static CouchGamesExperience Experience { get; } = new CouchGamesExperience();
         public static CouchLobbyPlayer LocalPlayer { get; internal set; }
 
+        /// <summary>
+        /// The local player's connection state (connecting, syncing, live,
+        /// reconnecting, ended) and every other player's (connected, away,
+        /// gone), as the SDK connection contract describes them. It reads
+        /// <see cref="Lobby"/> from <see cref="InitializeAsync"/> on.
+        /// </summary>
+        public static Animo.CouchGames.Net.CouchConnection Connection => CouchGamesNet.Connection;
+
+        /// <summary>
+        /// The standard driver for host-authoritative games: one session over
+        /// the lobby's events, with the host's whole world sent to every guest
+        /// that arrives or comes back. Call <c>Session.Start(options)</c> once
+        /// the SDK has initialized.
+        /// </summary>
+        public static Animo.CouchGames.Net.CouchLobbySession Session => CouchGamesNet.Session;
+
         /// <summary>WebRTC signaling and TURN/STUN servers. See <see cref="CouchGamesWebRtc"/>.</summary>
         public static CouchGamesWebRtc WebRtc { get; } = new CouchGamesWebRtc();
 

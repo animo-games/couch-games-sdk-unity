@@ -19,3 +19,6 @@
 *.opendb
 *.VC.db
 sysinfo.txt
+Tests~/**/bin/
+Tests~/**/obj/
+!Tests~/**/*.csproj
