@@ -1,16 +1,16 @@
 {
-  "contractVersion": 5,
+  "contractVersion": 6,
   "sdk": "couch-games-sdk-unity",
   "role": "port",
   "manifest": {
     "repo": "animo-games/couch-netcode-fixtures",
     "path": "connection/manifest.json",
-    "commit": "de75a38e1678ce41d8bea514625a4d24d746b772",
-    "sha256": "cf2cccde7a21003cb6051adbcf4385bd00e8ee842b29c84255fc09cf7810126d",
+    "commit": "3164bd958d6f74a6798eaca1a76b13a9c760e919",
+    "sha256": "17e0b33a56ce73da4c239bfbd53b1a861b7fc6ab6b173f95dfc64b80aeb49841",
     "copy": "scripts/connection-manifest.json",
     "scenarios": {
       "path": "connection/scenarios.json",
-      "sha256": "9063cba8cb97262a91fc2911cae0300d70b52eb5f70417529d84c96815ae590b",
+      "sha256": "1bc08705c4966d725a2e2843c7ac623e81eabef7e957e9772a0b9ffd17728b66",
       "copy": "scripts/connection-scenarios.json"
     }
   },
@@ -328,6 +328,13 @@
         "solo-becomes-host",
         "ended-then-new-role",
         "game-ends-connection"
+      ]
+    },
+    "6.restart.1": {
+      "status": "built",
+      "scenarios": [
+        "guest-restart-in-room",
+        "guest-fail-restart-in-room"
       ]
     },
     "6.routing.1": {
