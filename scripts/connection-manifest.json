@@ -1,6 +1,6 @@
 {
   "schema": "couch.connection.contract/v1",
-  "contractVersion": 5,
+  "contractVersion": 6,
   "contract": "animo-games/platform-dev docs/sdk-connection-contract.md, decision 0095, through #925 (3fde438d), the moved host role ending every member's match (#930) and which dead links are re-routed (#931, 5c543c9e), and the world mark, its asks, role changes and who may hold a slot",
   "reference": "couch-games-sdk-godot",
   "notes": "The machine-readable side of the SDK connection contract. Every SDK checks its connection-conformance.json against this file at a pinned commit. Rule ids follow the contract's sections. A rule's cases are the reference SDK's gate cases that check it (gate id, then case or group label as the gate prints it); an empty list means no case yet. Bump contractVersion whenever a rule is added, removed or changed in meaning, or a constant or word changes. reconnectingStops are the session stops that make the connection reconnecting rather than ended; link-rebuild is among them but goes straight back to live (rule 3.3). role-changed stays one: a session still stops role-changed when its own role flips. A hand-wired new host whose session reads the roster before its connection goes reconnecting (role-changed), then live as its own host session starts, then ends host-left when the connection reads the same roster (rule 3.4c); the old host's own connection, which knows no other host, is reconnecting (role-changed) until the hold ends it reconnect-timed-out. An SDK may mark a rule whose scope it doesn't offer (host-authoritative, webrtc, rollback) not-applicable.",
@@ -449,6 +449,15 @@
         "G22.D17",
         "G22.D18",
         "G22.D19"
+      ]
+    },
+    {
+      "id": "6.restart.1",
+      "scope": "host-authoritative",
+      "summary": "A guest that stops and starts again in the same room, by stop() then start() or an end then start(), counts each kind of message on from where its last session left off with that host, never from 1, so the host takes what it sends and drops what a late frame of the old session carries. No wire change: a host of any version takes it",
+      "cases": [
+        "G13.S6",
+        "G22.D20"
       ]
     },
     {

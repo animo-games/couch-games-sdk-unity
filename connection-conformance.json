@@ -1,13 +1,18 @@
 {
-  "contractVersion": 5,
+  "contractVersion": 6,
   "sdk": "couch-games-sdk-unity",
   "role": "port",
   "manifest": {
     "repo": "animo-games/couch-netcode-fixtures",
     "path": "connection/manifest.json",
-    "commit": "de75a38e1678ce41d8bea514625a4d24d746b772",
-    "sha256": "cf2cccde7a21003cb6051adbcf4385bd00e8ee842b29c84255fc09cf7810126d",
-    "copy": "scripts/connection-manifest.json"
+    "commit": "3164bd958d6f74a6798eaca1a76b13a9c760e919",
+    "sha256": "17e0b33a56ce73da4c239bfbd53b1a861b7fc6ab6b173f95dfc64b80aeb49841",
+    "copy": "scripts/connection-manifest.json",
+    "scenarios": {
+      "path": "connection/scenarios.json",
+      "sha256": "1bc08705c4966d725a2e2843c7ac623e81eabef7e957e9772a0b9ffd17728b66",
+      "copy": "scripts/connection-scenarios.json"
+    }
   },
   "guard": {
     "pin": {
@@ -15,230 +20,392 @@
       "key": "manifest.commit"
     },
     "contract": {
-      "connection/manifest.json": "scripts/connection-manifest.json"
+      "connection/manifest.json": "scripts/connection-manifest.json",
+      "connection/scenarios.json": "scripts/connection-scenarios.json"
     },
-    "sources": []
+    "sources": [
+      "Runtime/Net/*.cs"
+    ]
+  },
+  "runner": "Tests~/ConnectionScenarios",
+  "constants": {
+    "connectionStates": "ConnectionStates",
+    "playerStates": "PlayerStates",
+    "endReasons": "EndReasons",
+    "reconnectingReasons": "ReconnectingReasons",
+    "reconnectingStops": "ReconnectingStops",
+    "hostStaysLiveStops": "HostStaysLiveStops",
+    "heldIntentDropReasons": "HeldIntentDropReasons",
+    "refusalReasons": "RefusalReasons",
+    "rosterStatuses.inGame": "RosterInGame",
+    "rosterStatuses.away": "RosterAway",
+    "timingsMs.awayQuiet": "AwayQuietMs",
+    "timingsMs.overlayDelay": "OverlayDelayMs",
+    "timingsMs.leftGameSettle": "LeftGameSettleMs",
+    "timingsMs.leftGameReloadWindow": "LeftGameReloadWindowMs",
+    "timingsMs.leftGameReloadSettle": "LeftGameReloadSettleMs",
+    "timingsMs.holdWeb": "HoldWebMs",
+    "timingsMs.holdOther": "HoldOtherMs",
+    "timingsMs.helloAnswerMinInterval": "HelloAnswerMinIntervalMs",
+    "timingsMs.stateWorldWait": "StateWorldWaitMs",
+    "timingsMs.intentHold": "IntentHoldDefaultMs",
+    "timingsMs.routeLinkDeadline": "DefaultLinkDeadlineMs",
+    "timingsMs.worldAskFirst": "BaselineAskFirstMs",
+    "limits.intentHoldLimit": "IntentHoldLimitDefault",
+    "limits.stateHoldLimit": "StateHoldLimitDefault",
+    "limits.stateMoveMaxBytes": "StateMoveMaxBytes",
+    "limits.stateReplayMaxMoves": "StateReplayMaxMoves",
+    "limits.stateReplayMaxBytes": "StateReplayMaxBytes",
+    "limits.defaultMaxInputPlayers": "DefaultMaxInputPlayers",
+    "limits.worldAskLimit": "BaselineAskLimit",
+    "words.reconnecting": "Reconnecting",
+    "words.playerAway": "PlayerAwayWords",
+    "words.playerAwayNoName": "PlayerAwayNoName",
+    "words.host-left": "HostLeft",
+    "words.host-leftNoName": "HostLeftNoName",
+    "words.connection-lost": "ConnectionLost",
+    "words.reconnect-timed-out": "ReconnectTimedOut",
+    "words.left": "Left",
+    "words.player-left": "PlayerLeft",
+    "words.player-leftNoName": "PlayerLeftNoName"
+  },
+  "unmapped": {
+    "timingsMs.holdSteam": "No Steam backend.",
+    "timingsMs.pathCheck": "No WebRTC, so no paths to read.",
+    "timingsMs.awayLimit": "The platform's 60 s away limit (decision 0078); the SDK holds nothing past it. holdWeb and leftGameReloadSettle are built on it.",
+    "timingsMs.peerDepartureGrace": "The platform's 30 s signaling grace (decision 0021); the SDK doesn't time it."
   },
   "rules": {
     "3.1": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "host-answers-one",
+        "host-guest-loses-role",
+        "host-role-to-nobody"
+      ]
     },
     "3.2": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "world-marked"
+      ]
     },
     "3.3": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "link-reset",
+        "host-restarted"
+      ]
     },
     "3.4a": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "host-away-web"
+      ]
     },
     "3.4b": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "guest-host-without-role-leaves",
+        "host-left"
+      ]
     },
     "3.4c": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "guest-host-without-role-replaced",
+        "host-role-moves",
+        "host-role-moves-web"
+      ]
     },
     "3.5": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "Fail() ends connection-lost and Leave() ends left. Nothing in the Unity bridge reports this player's own lobby link dropping yet, so there is no reconnecting (own-connection)."
     },
     "3.6": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "host-away-too-long-web"
+      ]
     },
     "3.7": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "stop-then-restart",
+        "host-stop-then-restart",
+        "host-restart-with-slots",
+        "leave"
+      ]
     },
     "3.8": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "world-asks-then-restart",
+        "ended-then-new-role",
+        "game-ends-connection-then-restart",
+        "stop-then-restart",
+        "host-stop-then-restart",
+        "host-restart-with-slots"
+      ]
     },
     "3.9": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "world-asks",
+        "game-ends-connection",
+        "game-ends-connection-then-restart",
+        "host-ends-connection"
+      ]
     },
     "4.1": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "player-away",
+        "player-away-briefly"
+      ]
     },
     "4.2": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "host-away-web",
+        "player-away"
+      ]
     },
     "4.3": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "player-left-game",
+        "player-reloads"
+      ]
     },
     "4.4": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "player-away"
+      ]
     },
     "5.1": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "CouchGamesSdk.Connection is bound with PlatformUi on the platform (not the mock), which empties OverlayLines(); no test checks it yet."
     },
     "5.2": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "OverlayLines() gives the words, but the package draws no overlay yet."
     },
     "5.3": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "The words and the overlay delay are in CouchConnectionWords and OverlayLines(); no Unity test checks them yet."
     },
     "5.4": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "One CouchNetLog line per change, routed to Debug.Log, off with Connection.LogEnabled; no test checks it yet."
     },
     "6.reconnect.1": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "CouchConnection.ResyncNeeded dedupes the roster and the reserved reconnect events as the web does, and the lobby bridge forwards every event; no shared scenario or Unity test checks it yet."
     },
     "6.reconnect.2": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "host-answers-one",
+        "spectator-link-reset"
+      ]
     },
     "6.reconnect.3": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "host-answers-one"
+      ]
     },
     "6.reconnect.4": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "Ported in Runtime/Net, but no shared scenario or Unity test checks it yet."
     },
     "6.reconnect.5": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "Ported in Runtime/Net, but no shared scenario or Unity test checks it yet."
     },
     "6.world.1": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "world-marked",
+        "world-first",
+        "world-first-then-change",
+        "world-of-another-epoch",
+        "link-reset",
+        "host-answers-one",
+        "world-first-then-none",
+        "world-first-then-state"
+      ]
     },
     "6.world.2": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "world-first-then-change",
+        "world-asks",
+        "world-asks-spectator",
+        "world-asks-then-restart",
+        "no-world-to-give",
+        "host-has-no-world",
+        "world-first-then-none",
+        "spectator-link-reset"
+      ]
     },
     "6.moves.1": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "link-reset",
+        "world-first-then-state",
+        "leave"
+      ]
     },
     "6.moves.2": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "Ported in Runtime/Net, but no shared scenario or Unity test checks it yet."
     },
     "6.intents.1": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "link-reset"
+      ]
     },
     "6.intents.2": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "Ported in Runtime/Net, but no shared scenario or Unity test checks it yet."
     },
     "6.intents.3": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "intents-expire"
+      ]
     },
     "6.intents.4": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "intents-expire"
+      ]
     },
     "6.intents.5": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "Ported in Runtime/Net, but no shared scenario or Unity test checks it yet."
     },
     "6.slots.1": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "host-guest-loses-role",
+        "host-slot-freed",
+        "host-restart-with-slots"
+      ]
     },
     "6.slots.2": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "host-guest-loses-role",
+        "host-slot-freed"
+      ]
     },
     "6.slots.3": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "guest-loses-slot"
+      ]
     },
     "6.role.1": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "host-guest-loses-role",
+        "host-role-to-nobody",
+        "guest-host-role-to-nobody",
+        "guest-host-role-to-nobody-web",
+        "guest-host-without-role-leaves",
+        "guest-host-without-role-replaced",
+        "solo-becomes-host"
+      ]
     },
     "6.role.2": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "solo-becomes-host",
+        "ended-then-new-role",
+        "game-ends-connection"
+      ]
+    },
+    "6.restart.1": {
+      "status": "built",
+      "scenarios": [
+        "guest-restart-in-room",
+        "guest-fail-restart-in-room"
+      ]
     },
     "6.routing.1": {
       "status": "not-applicable",
-      "why": "The package has no WebRTC transport."
+      "why": "Unity's WebGL player has no WebRTC of its own, so the driver has no star: the routed transport (ported) puts every guest on the lobby tunnel."
     },
     "6.routing.2": {
       "status": "not-applicable",
-      "why": "The package has no WebRTC transport."
+      "why": "Unity's WebGL player has no WebRTC of its own, so the driver has no star: the routed transport (ported) puts every guest on the lobby tunnel."
     },
     "6.routing.3": {
       "status": "not-applicable",
-      "why": "The package has no WebRTC transport."
+      "why": "Unity's WebGL player has no WebRTC of its own, so the driver has no star: the routed transport (ported) puts every guest on the lobby tunnel."
     },
     "6.routing.4": {
       "status": "not-applicable",
-      "why": "The package has no WebRTC transport."
+      "why": "Unity's WebGL player has no WebRTC of its own, so the driver has no star: the routed transport (ported) puts every guest on the lobby tunnel."
     },
     "6.routing.5": {
       "status": "not-applicable",
-      "why": "The package has no WebRTC transport."
+      "why": "Unity's WebGL player has no WebRTC of its own, so the driver has no star: the routed transport (ported) puts every guest on the lobby tunnel."
     },
     "6.dropin.1": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "built",
+      "scenarios": [
+        "drop-in"
+      ]
     },
     "6.dropin.2": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "Ported in Runtime/Net, but no shared scenario or Unity test checks it yet."
     },
     "6.dropin.3": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "Ported in Runtime/Net, but no shared scenario or Unity test checks it yet."
     },
     "6.no-player-left": {
-      "status": "not-built",
-      "today": "Platform calls only: the Unity package has no connection layer. A game reads the lobby roster and events itself."
+      "status": "partial",
+      "today": "Ported in Runtime/Net, but no shared scenario or Unity test checks it yet."
     },
     "7.states": {
       "status": "not-applicable",
-      "why": "The package has no rollback stack."
+      "why": "No rollback stack in the Unity package."
     },
     "7.1": {
       "status": "not-applicable",
-      "why": "The package has no rollback stack."
+      "why": "No rollback stack in the Unity package."
     },
     "7.2": {
       "status": "not-applicable",
-      "why": "The package has no rollback stack."
+      "why": "No rollback stack in the Unity package."
     },
     "7.3": {
       "status": "not-applicable",
-      "why": "The package has no rollback stack."
+      "why": "No rollback stack in the Unity package."
     },
     "7.4": {
       "status": "not-applicable",
-      "why": "The package has no rollback stack."
+      "why": "No rollback stack in the Unity package."
     },
     "7.gone": {
       "status": "not-applicable",
-      "why": "The package has no rollback stack."
+      "why": "No rollback stack in the Unity package."
     },
     "7.wait": {
       "status": "not-applicable",
-      "why": "The package has no rollback stack."
+      "why": "No rollback stack in the Unity package."
     },
     "7.5": {
       "status": "not-applicable",
-      "why": "The package has no rollback stack."
+      "why": "No rollback stack in the Unity package."
     }
   }
 }

@@ -98,6 +98,11 @@ namespace Animo.CouchGames
                 InitializeMock();
         }
 
+        private void Update()
+        {
+            CouchGamesNet.Poll();
+        }
+
         internal Task InitializeAsync()
         {
             if (IsMock)

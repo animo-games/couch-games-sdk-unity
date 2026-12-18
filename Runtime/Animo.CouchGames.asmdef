@@ -1,7 +1,9 @@
 {
   "name": "Animo.CouchGames",
   "rootNamespace": "Animo.CouchGames",
-  "references": [],
+  "references": [
+    "Animo.CouchGames.Net"
+  ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
