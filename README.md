@@ -143,6 +143,8 @@ An optional `CouchLobbyTarget` narrows an event by `UserId`, `Role` or both.
 `PlayerJoined` and `PlayerLeft` fire before `PlayersChanged`;
 `GetPlayer(userId)`, `GetHost()`, `GetGuests()`, `GetMe()` and `IsHost()` read
 the roster and local seat, and `CouchGamesSdk.LocalPlayer` is this player.
+Each `CouchLobbyPlayer` has `AvatarUrl`, empty when they wear no avatar (see
+[Avatars](#avatars)).
 Delivery rules are in the [lobby guide](https://developer.couchgames.com/docs/multiplayer#talk-through-the-lobby), and what to do after a dropped connection in
 [Recover from dropped connections](https://developer.couchgames.com/docs/multiplayer#recover-from-dropped-connections).
 
@@ -433,7 +435,8 @@ guests, whose `Name` is null.
 | `RequestSignInAsync()` | `CouchGamesResponse`: `Success` once the sign-up dialog is open, else `Error` |
 
 `CouchGamesLeaderboardMember` is `Name` (null for a guest), `Guest` (no
-account) and `IsPlayer` (the player reading). A line's `IsPlayer` is true when
+account), `IsPlayer` (the player reading) and `AvatarUrl` (null for a guest or
+a member who wears no avatar; see [Avatars](#avatars)). A line's `IsPlayer` is true when
 this player is in it.
 
 A score is a `long`, a whole number from 0 to
@@ -473,6 +476,46 @@ one set of standings per board, so its previous standings are empty. It
 doesn't model test scores, second seats, a room it can't read (`room-unread`),
 names it can't read, generated handles, or the read limit. On a platform build without these calls, each answers
 `Success == false`, "Not available".
+
+### Avatars
+
+Players pick an avatar on the site. Games get it as `AvatarUrl`, a square
+128 px PNG address, in three places: each roster entry, each leaderboard
+member, and `GetPlayerAsync()`, which describes the player at this device.
+`LoadAvatarAsync(url)` downloads one and answers a `Texture2D`, or null when
+the address is empty or not http(s), or the download fails, so a missing
+avatar and a failed one are drawn the same way:
+
+```csharp
+var me = await CouchGamesSdk.GetPlayerAsync();
+nameLabel.text = me.Name ?? "You";
+var texture = await CouchGamesSdk.LoadAvatarAsync(me.AvatarUrl);
+if (texture != null)
+    avatarImage.texture = texture;
+else
+    initialLabel.text = nameLabel.text.Substring(0, 1);   // no avatar: draw the initial
+```
+
+| Call | Answers |
+| --- | --- |
+| `GetPlayerAsync()` | `CouchGamesPlayerResult`: `Success`, `Message`, `Name`, `AvatarUrl`, `ProfileUsername` (each null without an account) |
+| `LoadAvatarAsync(url)` | a `Texture2D`, or null |
+
+`GetPlayerAsync()` answers null for all three to a player without an account,
+and on a failure. Their public profile is
+`https://couchgames.com/u/<ProfileUsername>`. It has no id: this player's
+roster entry is `CouchGamesSdk.LocalPlayer`. A second player on the same
+device gets the same answer. `LoadAvatarAsync()` keeps each texture by
+address, so asking again costs nothing, and calls for an address already
+downloading share that download; it gives up after
+`CouchGamesSdk.AvatarTimeoutSeconds`. Don't destroy the textures it gives you:
+other calls for the same address get the same one. Neither call throws.
+
+In the mock, `CouchGamesMock.LocalAvatarUrl` is the local player's avatar
+while `CouchGamesMock.SignedIn` is true, and changing either updates the
+roster; `CouchGamesSdk.Lobby.SetMockAvatar(userId, url)` gives a mock lobby
+player one. On a platform build without `getPlayer`, `GetPlayerAsync()`
+answers `Success == false`, "Not available".
 
 ### WebRTC signaling
 

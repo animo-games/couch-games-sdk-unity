@@ -4,6 +4,10 @@
   "displayName": "Couch Games SDK",
   "description": "Unity WebGL bridge and local development tools for the Couch Games platform.",
   "unity": "2022.3",
+  "dependencies": {
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.unitywebrequest": "1.0.0"
+  },
   "author": {
     "name": "Animo Games"
   },

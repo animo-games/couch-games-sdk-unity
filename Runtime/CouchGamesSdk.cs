@@ -394,6 +394,47 @@ namespace Animo.CouchGames
             return runtime.InvokeAsync("requestSignIn", "[]");
         }
 
+        /// <summary>
+        /// The player at this device: the <see cref="CouchGamesPlayerResult.Name"/>
+        /// they play under, their <see cref="CouchGamesPlayerResult.AvatarUrl"/>
+        /// and their <see cref="CouchGamesPlayerResult.ProfileUsername"/>. All
+        /// three are null for a player without an account, and on a failure. It
+        /// has no id: this player's roster entry is <see cref="LocalPlayer"/>.
+        /// Works alone, in a room and with no room, and during an experience
+        /// switch. Never throws.
+        /// </summary>
+        public static Task<CouchGamesPlayerResult> GetPlayerAsync()
+        {
+            var runtime = CouchGamesRuntime.Instance;
+            if (runtime.IsMock)
+                return Task.FromResult(runtime.GetPlayerMock());
+            if (!runtime.HasCall("getPlayer"))
+                return Task.FromResult(CouchGamesPlayerResult.Failed("Not available"));
+            return GetPlayerBridgeAsync(runtime);
+        }
+
+        private static async Task<CouchGamesPlayerResult> GetPlayerBridgeAsync(CouchGamesRuntime runtime)
+        {
+            return CouchGamesPlayerResult.FromBridge(await runtime.InvokeBridgeAsync("getPlayer", "[]"));
+        }
+
+        /// <summary>How long <see cref="LoadAvatarAsync"/> waits for an avatar, in seconds.</summary>
+        public const int AvatarTimeoutSeconds = 10;
+
+        /// <summary>
+        /// Downloads an avatar address (a roster entry's, a leaderboard
+        /// member's or <see cref="GetPlayerAsync"/>'s <c>AvatarUrl</c>) and
+        /// answers it as a texture, or null when the address is empty or not
+        /// http(s), or the download or decode fails: draw the player's initial
+        /// then. Textures are kept by address, so asking again is free, and
+        /// calls for an address already downloading share that download. Never
+        /// throws.
+        /// </summary>
+        public static Task<Texture2D> LoadAvatarAsync(string url)
+        {
+            return CouchGamesAvatars.Load(url);
+        }
+
         public static Task<CouchGamesResponse> GetExperienceDateAsync()
         {
             return CouchGamesRuntime.Instance.InvokeAsync("getExperienceDate", "[]");

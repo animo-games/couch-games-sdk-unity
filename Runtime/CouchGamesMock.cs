@@ -129,7 +129,41 @@ namespace Animo.CouchGames
         /// signed in it answers "Already signed in". The mock doesn't sign
         /// anyone in. In memory only.
         /// </summary>
-        public static bool SignedIn { get; set; } = true;
+        public static bool SignedIn
+        {
+            get => _signedIn;
+            set
+            {
+                if (_signedIn == value)
+                    return;
+                _signedIn = value;
+                CouchGamesRuntime.RefreshMockLocalAvatar();
+            }
+        }
+
+        private static bool _signedIn = true;
+        private static string _localAvatarUrl;
+
+        /// <summary>
+        /// The local player's avatar address, as the platform hands games one,
+        /// or null for none. The roster, leaderboard lines and
+        /// <see cref="CouchGamesSdk.GetPlayerAsync"/> carry it while
+        /// <see cref="SignedIn"/> is true; setting it updates the roster. Set
+        /// it to an image address to see how the game draws avatars. In
+        /// memory only.
+        /// </summary>
+        public static string LocalAvatarUrl
+        {
+            get => _localAvatarUrl;
+            set
+            {
+                _localAvatarUrl = value;
+                CouchGamesRuntime.RefreshMockLocalAvatar();
+            }
+        }
+
+        internal static string LocalAvatar =>
+            SignedIn && !string.IsNullOrEmpty(_localAvatarUrl) ? _localAvatarUrl : null;
 
         /// <summary>
         /// Every <see cref="CouchGamesSdk.Track"/> call this run, oldest first:

@@ -221,7 +221,8 @@ namespace Animo.CouchGames
                 .Select(member => new CouchGamesLeaderboardMember(
                     member.hasName ? member.name : null,
                     member.guest,
-                    member.isPlayer))
+                    member.isPlayer,
+                    string.IsNullOrEmpty(member.avatarUrl) ? null : member.avatarUrl))
                 .ToArray();
         }
     }
@@ -331,11 +332,24 @@ namespace Animo.CouchGames
         /// <summary>True for the player reading.</summary>
         public bool IsPlayer { get; }
 
+        /// <summary>
+        /// The member's avatar, a square 128 px PNG address, or null for a
+        /// guest and a member who wears none. Load it with
+        /// <see cref="CouchGamesSdk.LoadAvatarAsync"/>.
+        /// </summary>
+        public string AvatarUrl { get; }
+
         public CouchGamesLeaderboardMember(string name, bool guest, bool isPlayer)
+            : this(name, guest, isPlayer, null)
+        {
+        }
+
+        public CouchGamesLeaderboardMember(string name, bool guest, bool isPlayer, string avatarUrl)
         {
             Name = name;
             Guest = guest;
             IsPlayer = isPlayer;
+            AvatarUrl = string.IsNullOrEmpty(avatarUrl) ? null : avatarUrl;
         }
     }
 
@@ -420,5 +434,7 @@ namespace Animo.CouchGames
         public bool hasName = false;
         public bool guest = false;
         public bool isPlayer = false;
+        // JsonUtility reads a null avatarUrl as "", which no address is.
+        public string avatarUrl = "";
     }
 }

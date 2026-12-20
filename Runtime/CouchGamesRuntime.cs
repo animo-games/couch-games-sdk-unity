@@ -878,16 +878,25 @@ namespace Animo.CouchGames
                 .Select(member => new CouchGamesLeaderboardMember(
                     member.IsGuest ? null : CouchGamesSdk.LocalPlayer?.Username ?? "Player 1",
                     member.IsGuest,
-                    true));
+                    true,
+                    member.IsGuest ? null : CouchGamesMock.LocalAvatar));
             var named = members
                 .Where(member => !member.IsPlayer && !member.Guest)
                 .Select(member => member.Name ?? string.Empty)
                 .OrderBy(name => name, StringComparer.Ordinal)
-                .Select(name => new CouchGamesLeaderboardMember(name, false, false));
+                .Select(name => new CouchGamesLeaderboardMember(name, false, false, MockAvatarOf(name)));
             var guests = members
                 .Where(member => !member.IsPlayer && member.Guest)
                 .Select(member => new CouchGamesLeaderboardMember(null, true, false));
             return reader.Concat(named).Concat(guests).ToArray();
+        }
+
+        // A mock lobby player's avatar, by the username a line names them with.
+        private static string MockAvatarOf(string name)
+        {
+            var players = _instance?._mockPlayers;
+            var player = players?.FirstOrDefault(item => item.Username == name && item.UserId != CouchGamesSdk.LocalPlayer?.UserId);
+            return player == null || string.IsNullOrEmpty(player.AvatarUrl) ? null : player.AvatarUrl;
         }
 
         internal void SendLobbyEvent(string eventName, string dataJson, CouchLobbyTarget target)
@@ -923,6 +932,49 @@ namespace Animo.CouchGames
             _mockPlayers.Add(guest);
             PublishMockPlayers();
             return userId;
+        }
+
+        internal void SetMockAvatar(string userId, string avatarUrl)
+        {
+            RequireMock();
+            if (userId == CouchGamesSdk.LocalPlayer?.UserId)
+                return;
+            var index = _mockPlayers.FindIndex(player => player.UserId == userId);
+            if (index < 0)
+                return;
+            // A copy, so the roster diff sees the change.
+            _mockPlayers[index] = _mockPlayers[index].WithAvatar(avatarUrl);
+            PublishMockPlayers();
+        }
+
+        // Keeps the local roster entry's avatar in step with
+        // CouchGamesMock.LocalAvatarUrl and SignedIn.
+        internal static void RefreshMockLocalAvatar()
+        {
+            if (_instance == null || !_instance.IsMock)
+                return;
+            var players = _instance._mockPlayers;
+            var index = players.FindIndex(player => player.UserId == CouchGamesSdk.LocalPlayer?.UserId);
+            if (index < 0 || players[index].AvatarUrl == (CouchGamesMock.LocalAvatar ?? string.Empty))
+                return;
+            players[index] = players[index].WithAvatar(CouchGamesMock.LocalAvatar);
+            CouchGamesSdk.LocalPlayer = players[index];
+            _instance.PublishMockPlayers();
+        }
+
+        internal CouchGamesPlayerResult GetPlayerMock()
+        {
+            if (!CouchGamesMock.SignedIn)
+                return new CouchGamesPlayerResult(true, string.Empty, null, null, null);
+            var name = CouchGamesSdk.LocalPlayer?.Username;
+            if (string.IsNullOrEmpty(name))
+                name = "Player 1";
+            return new CouchGamesPlayerResult(
+                true,
+                string.Empty,
+                name,
+                CouchGamesMock.LocalAvatar,
+                name.ToLowerInvariant().Replace(" ", string.Empty));
         }
 
         internal void RemoveMockPlayer(string userId)
@@ -1078,7 +1130,8 @@ namespace Animo.CouchGames
                 role = "host",
                 status = "lobby",
                 controllerSlot = 0,
-                ping = 12
+                ping = 12,
+                avatarUrl = CouchGamesMock.LocalAvatar
             };
             _mockPlayers.Add(host);
             CouchGamesSdk.LocalPlayer = host;

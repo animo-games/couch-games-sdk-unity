@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Added avatars (decision 0099): `CouchLobbyPlayer.AvatarUrl` and
+  `CouchGamesLeaderboardMember.AvatarUrl`, a square 128 px PNG address the
+  platform hands games; `GetPlayerAsync()`, answering
+  `CouchGamesPlayerResult` (`Name`, `AvatarUrl`, `ProfileUsername`, each null
+  without an account); and `LoadAvatarAsync(url)`, which downloads, decodes and
+  caches an avatar as a `Texture2D`, answering null on any failure. The
+  mock's local player wears `CouchGamesMock.LocalAvatarUrl`, and
+  `Lobby.SetMockAvatar(userId, url)` gives a mock lobby player one. The
+  package now lists the `imageconversion` and `unitywebrequest` modules it
+  uses. A platform build without `getPlayer` answers "Not available".
+
 - WebGL builds now give `CouchGamesSdk.Session` WebRTC: the web SDK's star
   transport and path probe, bundled unchanged into
   `Plugins/WebGL/CouchGamesStar.jspre` (sources and build in `WebGL~/star`)
