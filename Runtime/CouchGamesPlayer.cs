@@ -54,10 +54,25 @@ namespace Animo.CouchGames
                 return Failed("CouchGames.getPlayer is unavailable");
             if (!message.success)
                 return Failed(string.IsNullOrEmpty(message.message) ? message.error : message.message);
-            var envelope = LeaderboardJson.Parse<PlayerEnvelope>(message.rawJson);
+            var envelope = ParseEnvelope(message.rawJson);
             if (envelope == null)
                 return Failed("The player answer could not be read");
             return new CouchGamesPlayerResult(true, string.Empty, envelope.name, envelope.avatarUrl, envelope.profileUsername);
+        }
+
+        private static PlayerEnvelope ParseEnvelope(string rawJson)
+        {
+            if (string.IsNullOrEmpty(rawJson) || !rawJson.TrimStart().StartsWith("{"))
+                return null;
+            try
+            {
+                return JsonUtility.FromJson<PlayerEnvelope>(rawJson);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"Couch Games: player answer could not be read: {exception.Message}");
+                return null;
+            }
         }
 
         // JsonUtility reads a null string as an empty one; no field is ever empty.
@@ -119,8 +134,15 @@ namespace Animo.CouchGames
                         return null;
                     var texture = new Texture2D(2, 2);
                     if (texture.LoadImage(body))
+                    {
+                        // No edge bleed under a round mask.
+                        texture.wrapMode = TextureWrapMode.Clamp;
                         return texture;
-                    UnityEngine.Object.Destroy(texture);
+                    }
+                    if (Application.isPlaying)
+                        UnityEngine.Object.Destroy(texture);
+                    else
+                        UnityEngine.Object.DestroyImmediate(texture);
                     return null;
                 }
             }

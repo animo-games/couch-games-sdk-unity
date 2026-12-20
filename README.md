@@ -504,7 +504,9 @@ else
 `GetPlayerAsync()` answers null for all three to a player without an account,
 and on a failure. Their public profile is
 `https://couchgames.com/u/<ProfileUsername>`. It has no id: this player's
-roster entry is `CouchGamesSdk.LocalPlayer`. A second player on the same
+roster entry is `CouchGamesSdk.Lobby.GetMe()` (on the platform,
+`CouchGamesSdk.LocalPlayer` carries only the id and role, so read the avatar
+from `GetMe()`). A second player on the same
 device gets the same answer. `LoadAvatarAsync()` keeps each texture by
 address, so asking again costs nothing, and calls for an address already
 downloading share that download; it gives up after

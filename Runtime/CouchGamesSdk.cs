@@ -399,7 +399,7 @@ namespace Animo.CouchGames
         /// they play under, their <see cref="CouchGamesPlayerResult.AvatarUrl"/>
         /// and their <see cref="CouchGamesPlayerResult.ProfileUsername"/>. All
         /// three are null for a player without an account, and on a failure. It
-        /// has no id: this player's roster entry is <see cref="LocalPlayer"/>.
+        /// has no id: this player's roster entry is <see cref="CouchGamesLobby.GetMe"/>.
         /// Works alone, in a room and with no room, and during an experience
         /// switch. Never throws.
         /// </summary>
