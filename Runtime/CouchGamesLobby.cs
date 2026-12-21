@@ -73,6 +73,15 @@ namespace Animo.CouchGames
             CouchGamesSdk.RemoveMockPlayer(userId);
         }
 
+        /// <summary>
+        /// Gives a mock lobby player an avatar address, null or empty for none.
+        /// The local player's is <see cref="CouchGamesMock.LocalAvatarUrl"/>.
+        /// </summary>
+        public void SetMockAvatar(string userId, string avatarUrl)
+        {
+            CouchGamesRuntime.Instance.SetMockAvatar(userId, avatarUrl);
+        }
+
         public void SimulateMockEvent(
             string eventName,
             string dataJson,
